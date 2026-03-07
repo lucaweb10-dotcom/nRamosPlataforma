@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 
 import Card from "../../../components/ui/Card";
 import NewSaleForm from "../../../components/features/sales/NewSaleForm";
@@ -93,7 +94,11 @@ export default async function SalesPage() {
               <tbody>
                 {sales.map((sale) => (
                   <tr className="border-b border-border-card/60 text-text-primary" key={sale.id}>
-                    <td className="py-1 pr-2">{sale.title}</td>
+                    <td className="py-1 pr-2">
+                      <Link className="transition-colors hover:text-brand-primary" href={`/sales/${sale.id}`}>
+                        {sale.title}
+                      </Link>
+                    </td>
                     <td className="py-1 pr-2">R$ {Number(sale.sale_value).toLocaleString("pt-BR")}</td>
                     <td className="py-1 pr-2">{sale.status}</td>
                     <td className="py-1">{new Date(sale.created_at).toLocaleDateString("pt-BR")}</td>
