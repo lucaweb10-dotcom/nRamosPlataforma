@@ -30,3 +30,6 @@ Thumbs.db
 
 # misc
 coverage/
+
+# supabase cli
+supabase/.temp/
