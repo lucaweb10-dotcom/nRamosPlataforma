@@ -22,6 +22,20 @@ export async function POST(request: Request) {
   try {
     const payload = (await request.json()) as RegisterPayload;
 
+    const hasPrivilegedKey = Boolean(
+      process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
+
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !hasPrivilegedKey) {
+      return NextResponse.json(
+        {
+          error:
+            "Configuracao de servidor incompleta. Defina NEXT_PUBLIC_SUPABASE_URL e SUPABASE_SECRET_KEY no .env.local (ou SUPABASE_SERVICE_ROLE_KEY como fallback legado).",
+        },
+        { status: 500 }
+      );
+    }
+
     if (!isValidPayload(payload)) {
       return NextResponse.json(
         { error: "Preencha todos os campos obrigatorios." },
@@ -63,9 +77,15 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    console.error("[register-api] onboarding error", error);
     return NextResponse.json(
-      { error: "Falha inesperada no onboarding da empresa." },
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Falha inesperada no onboarding da empresa.",
+      },
       { status: 500 }
     );
   }
