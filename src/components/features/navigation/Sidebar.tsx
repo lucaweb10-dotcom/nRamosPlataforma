@@ -67,7 +67,7 @@ export default async function Sidebar({ userId, userEmail }: SidebarProps) {
         </Link>
         <Link
           className="flex items-center gap-1 rounded-md px-2 py-1 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
-          href="#"
+          href="/sales"
         >
           <Truck size={16} />
           Operacional
