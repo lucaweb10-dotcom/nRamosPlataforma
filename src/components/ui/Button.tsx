@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-type ButtonVariant = "primary" | "secondary";
+type ButtonVariant = "primary" | "secondary" | "danger";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
@@ -22,6 +22,7 @@ export default function Button({
     primary: "bg-brand-primary text-text-primary hover:bg-brand-hover",
     secondary:
       "bg-surface-soft text-text-primary border border-border-card hover:bg-surface-hover",
+    danger: "bg-status-error text-white hover:bg-status-error/90",
   };
 
   const widthClasses = fullWidth ? "w-full" : "";

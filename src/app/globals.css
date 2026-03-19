@@ -16,26 +16,26 @@
   --color-status-error: #fb3640;
   --color-status-info: #3fa7ff;
 
-  /* Light Theme */
-  --color-bg-primary: #f7f8f8;
-  --color-bg-secondary: #eceeee;
-  --color-surface-card: #ffffff;
+  /* Light Theme (SaaS Modern) */
+  --color-bg-primary: #f7f8f8; /* Conteúdo: Cinza claro */
+  --color-bg-secondary: #ffffff; /* Barras: Branco */
+  --color-surface-card: #ffffff; /* Cards: Branco */
   --color-surface-soft: #f2f3f3;
-  --color-surface-hover: #e9eded;
-  --color-border-card: #e1e4e4;
+  --color-surface-hover: #f9fafb;
+  --color-border-card: #e5e7eb;
   --color-text-primary: #0f1a16;
   --color-text-secondary: #5e6a66;
 }
 
 [data-theme="dark"],
 .dark {
-  /* Dark Theme */
-  --color-bg-primary: #000f08;
-  --color-bg-secondary: #071a13;
-  --color-surface-card: #0e1f18;
+  /* Dark Theme (MoveFlow Premium) */
+  --color-bg-primary: #000f08;   /* Conteúdo: NIGHT */
+  --color-bg-secondary: #071a13; /* Barras: Deep Night */
+  --color-surface-card: #0e1f18; /* NavBars & Cards: Dark Surface */
   --color-surface-soft: #142922;
   --color-surface-hover: #19352d;
-  --color-border-card: #142922;
+  --color-border-card: rgba(255, 255, 255, 0.05);
   --color-text-primary: #dadada;
   --color-text-secondary: #a8b0ad;
 }

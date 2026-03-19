@@ -1,8 +1,8 @@
-import Link from "next/link";
-import { Home, Settings, Truck } from "lucide-react";
-
 import Card from "../../../components/ui/Card";
+import { LogOut } from "lucide-react";
 import { createClient } from "../../../lib/supabase/server";
+import SidebarNavLinks from "./SidebarNavLinks";
+import { logoutAction } from "../../../lib/application/auth/logoutAction";
 
 type SidebarProps = {
   userId: string;
@@ -16,83 +16,87 @@ type ProfileRow = {
 };
 
 async function loadSidebarIdentity(userId: string) {
-  const supabase = await createClient();
+  try {
+    const supabase = await createClient();
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, role, company_id")
-    .eq("id", userId)
-    .is("deleted_at", null)
-    .single<ProfileRow>();
+    // 1. Tentar buscar perfil.
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("full_name, role, company_id")
+      .eq("id", userId)
+      .single<ProfileRow>();
 
-  if (!profile) {
+    if (profileError || !profile) {
+      return {
+        companyName: "MoveFlow Ops",
+        fullName: "Usuário",
+        role: "N/A",
+      };
+    }
+
+    // 2. Buscar empresa separadamente.
+    const { data: company } = await supabase
+      .from("companies")
+      .select("name")
+      .eq("id", profile.company_id)
+      .single<{ name: string }>();
+
     return {
-      companyName: "Empresa nao encontrada",
-      fullName: "Usuario",
+      companyName: company?.name ?? "MoveFlow Ops",
+      fullName: profile.full_name ?? "Colaborador",
+      role: profile.role ?? "Membro",
+    };
+  } catch (error) {
+    console.error("Erro loadSidebarIdentity:", error);
+    return {
+      companyName: "MoveFlow Ops",
+      fullName: "Usuário",
       role: "N/A",
     };
   }
-
-  const { data: company } = await supabase
-    .from("companies")
-    .select("name")
-    .eq("id", profile.company_id)
-    .is("deleted_at", null)
-    .single<{ name: string }>();
-
-  return {
-    companyName: company?.name ?? "Empresa sem nome",
-    fullName: profile.full_name ?? "Usuario sem nome",
-    role: profile.role,
-  };
 }
 
 export default async function Sidebar({ userId, userEmail }: SidebarProps) {
-  const identity = await loadSidebarIdentity(userId);
-
   return (
-    <aside className="flex h-screen w-64 flex-col border-r border-border-card bg-bg-secondary p-3">
-      <div>
-        <h1 className="text-base font-bold text-text-primary">NRamos</h1>
-        <p className="mt-0.5 text-sm text-text-secondary">Central Operacional</p>
+    <aside className="flex h-screen w-64 flex-shrink-0 flex-col border-r border-white/5 bg-bg-primary/50 p-4 transition-colors backdrop-blur-xl">
+      <div className="mb-10 px-2">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-primary font-black text-white shadow-lg shadow-brand-primary/20 ring-1 ring-white/10">
+            M
+          </div>
+          <h1 className="text-xl font-bold tracking-tighter text-text-primary">
+            MoveFlow
+          </h1>
+        </div>
       </div>
 
-      <nav className="mt-4 space-y-1 text-sm">
-        <Link
-          className="flex items-center gap-1 rounded-md px-2 py-1 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
-          href="/dashboard"
-        >
-          <Home size={16} />
-          Dashboard
-        </Link>
-        <Link
-          className="flex items-center gap-1 rounded-md px-2 py-1 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
-          href="/sales"
-        >
-          <Truck size={16} />
-          Operacional
-        </Link>
-        <Link
-          className="flex items-center gap-1 rounded-md px-2 py-1 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
-          href="#"
-        >
-          <Settings size={16} />
-          Configuracoes
-        </Link>
-      </nav>
+      <div className="flex-1 overflow-y-auto">
+        <nav className="space-y-6">
+          <div>
+            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-text-secondary/40">
+              Menu Principal
+            </p>
+            <SidebarNavLinks />
+          </div>
+        </nav>
+      </div>
 
-      <div className="mt-auto">
-        <Card className="bg-surface-soft">
-          <p className="text-xs uppercase tracking-wide text-text-secondary">Empresa</p>
-          <p className="mt-0.5 text-sm font-semibold text-text-primary">{identity.companyName}</p>
-
-          <p className="mt-2 text-xs uppercase tracking-wide text-text-secondary">Usuario</p>
-          <p className="mt-0.5 text-sm text-text-primary">{identity.fullName}</p>
-          <p className="text-xs text-text-secondary">{userEmail}</p>
-
-          <p className="mt-2 text-xs uppercase tracking-wide text-text-secondary">Role</p>
-          <p className="mt-0.5 text-sm text-text-primary">{identity.role}</p>
-        </Card>
+      <div className="mt-auto border-t border-white/5 pt-4 space-y-4">
+        <form action={logoutAction}>
+          <button 
+            type="submit"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-status-error hover:bg-status-error/10 transition-colors group"
+          >
+            <LogOut size={16} className="group-hover:translate-x-0.5 transition-transform" />
+            Sair da Plataforma
+          </button>
+        </form>
+        
+        <div className="px-3">
+          <p className="text-[10px] font-medium text-text-secondary/40">
+            v2.0.1 Elite Edition
+          </p>
+        </div>
       </div>
     </aside>
   );

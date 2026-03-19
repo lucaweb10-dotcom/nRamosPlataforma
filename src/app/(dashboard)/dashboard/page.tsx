@@ -1,60 +1,83 @@
-import { Trophy } from "lucide-react";
+import { Suspense } from "react";
+import ErrorState from "../../../components/ui/ErrorState";
+import { getDashboardDataAction } from "../../../actions/dashboard";
 
-import Card from "../../../components/ui/Card";
-import { getLeaderboardService } from "../../../lib/application/leaderboard/getLeaderboardService";
+import DashboardHeader from "../../../components/dashboard/DashboardHeader";
+import DashboardMetrics from "../../../components/dashboard/DashboardMetrics";
+import DashboardRanking from "../../../components/dashboard/DashboardRanking";
+import DashboardActivityLog from "../../../components/dashboard/DashboardActivityLog";
+import DashboardQuickAction from "../../../components/dashboard/DashboardQuickAction";
 
-export default async function DashboardPage() {
-  const { data: leaderboard, error } = await getLeaderboardService();
-  const leader = leaderboard[0] ?? null;
+export const revalidate = 0; 
 
-  return (
-    <section className="space-y-3">
-      <header>
-        <h1 className="text-2xl font-semibold text-text-primary">Visao Geral</h1>
-        <p className="mt-0.5 text-sm text-text-secondary">
-          Panorama rapido das operacoes e resultado comercial do mes.
-        </p>
-      </header>
+type Timeframe = "DAY" | "WEEK" | "MONTH" | "YEAR";
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card>
-          <p className="text-sm text-text-secondary">Vendas do Mes</p>
-          <p className="mt-1 text-3xl font-bold text-text-primary">R$ 248.900</p>
-          <p className="mt-1 text-sm text-text-secondary">+12% vs mes anterior</p>
-        </Card>
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const resolvedSearchParams = await searchParams;
+  const timeframe = (resolvedSearchParams.timeframe as Timeframe) || "MONTH";
 
-        <Card>
-          <p className="text-sm text-text-secondary">Ticket Medio</p>
-          <p className="mt-1 text-3xl font-bold text-text-primary">R$ 17.780</p>
-          <p className="mt-1 text-sm text-text-secondary">Estavel nos ultimos 7 dias</p>
-        </Card>
+  try {
+    const { data, error } = await getDashboardDataAction(timeframe);
 
-        <Card>
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-text-secondary">Lider de Pontos</p>
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-surface-soft px-1 py-0.5 text-xs text-status-success">
-              <Trophy size={14} />
-              1o lugar
-            </span>
+    if (error || !data) {
+      return (
+        <section className="space-y-8 animate-in fade-in duration-1000 pb-20">
+          <Suspense fallback={<div className="h-20 w-full animate-pulse bg-white/5 rounded-2xl" />}>
+            <DashboardHeader />
+          </Suspense>
+          <ErrorState
+            message={error || "Erro ao carregar os dados"}
+            onRetry={undefined}
+            className="mx-auto w-full max-w-xl"
+          />
+        </section>
+      );
+    }
+
+    const { leaderboard, metrics } = data;
+
+    return (
+      <section className="space-y-8 animate-in fade-in duration-1000 pb-20">
+        <Suspense fallback={<div className="h-20 w-full animate-pulse bg-white/5 rounded-2xl" />}>
+          <DashboardHeader />
+        </Suspense>
+
+        <div className="grid gap-6 grid-cols-1 md:grid-cols-12">
+          <div className="md:col-span-12">
+            <DashboardMetrics leaderboard={leaderboard} metrics={metrics as any} />
           </div>
 
-          {leader ? (
-            <>
-              <p className="mt-1 text-[32px] font-bold leading-none text-text-primary">{leader.seller_name}</p>
-              <p className="mt-1 text-sm text-text-secondary">{leader.total_points} pontos no mes vigente</p>
-            </>
-          ) : (
-            <>
-              <p className="mt-1 text-base font-semibold text-text-primary">Sem ranking ainda</p>
-              <p className="mt-1 text-sm text-text-secondary">
-                Registre a primeira venda para ativar o placar de gamificacao.
-              </p>
-            </>
-          )}
+          <div className="md:col-span-12">
+            <DashboardRanking leaderboard={leaderboard} />
+          </div>
 
-          {error ? <p className="mt-1 text-xs text-status-warning">{error}</p> : null}
-        </Card>
-      </div>
-    </section>
-  );
+          <div className="md:col-span-8">
+            <DashboardActivityLog leaderboard={leaderboard} />
+          </div>
+
+          <div className="md:col-span-4">
+            <DashboardQuickAction />
+          </div>
+        </div>
+      </section>
+    );
+  } catch (err: any) {
+    console.error("Erro fatal Dashboard:", err);
+    return (
+      <section className="space-y-8 animate-in fade-in duration-1000 pb-20">
+        <Suspense fallback={<div className="h-20 w-full animate-pulse bg-white/5 rounded-2xl" />}>
+          <DashboardHeader />
+        </Suspense>
+        <ErrorState
+          message="Falha na conexão com o servidor."
+          onRetry={undefined}
+          className="mx-auto w-full max-w-xl"
+        />
+      </section>
+    );
+  }
 }
