@@ -1,12 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
+import SaleFormModal from "./SaleFormModal";
+import { createSaleAction } from "../../actions/createSale";
 import { Sale } from "../../types";
 
 export default function SalesTable({ sales }: { sales: Sale[] }) {
+  const router = useRouter();
   const [filter, setFilter] = useState("");
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const filtered = sales.filter((s) => {
     const name = Array.isArray(s.profiles) ? s.profiles[0]?.full_name : s.profiles?.full_name;
@@ -15,6 +20,17 @@ export default function SalesTable({ sales }: { sales: Sale[] }) {
       (name && name.toLowerCase().includes(filter.toLowerCase()))
     );
   });
+
+  const handleCreateSale = async (saleData: any) => {
+    const { error } = await createSaleAction(saleData);
+    
+    if (error) {
+      alert(`Erro ao criar venda: ${error}`);
+      return;
+    }
+    
+    router.refresh();
+  };
 
   return (
     <div className="space-y-4">
@@ -25,8 +41,14 @@ export default function SalesTable({ sales }: { sales: Sale[] }) {
           value={filter}
           onChange={e => setFilter(e.target.value)}
         />
-        <Button>Lançar Venda</Button>
+        <Button onClick={() => setIsModalOpen(true)}>Lançar Venda</Button>
       </div>
+
+      <SaleFormModal 
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleCreateSale}
+      />
 
       <Card className="overflow-hidden p-0 border-white/5 bg-white/[0.02]">
         <div className="overflow-x-auto">

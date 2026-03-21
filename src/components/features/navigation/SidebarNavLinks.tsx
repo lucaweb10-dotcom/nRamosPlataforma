@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Settings, Truck, Layers } from "lucide-react";
+import { Home, Settings, Truck, Layers, Calendar, Users, DollarSign, Target, Building2 } from "lucide-react";
 
 type NavItem = {
   label: string;
@@ -13,9 +13,14 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", Icon: Home },
-  { label: "Operacional", href: "/sales", Icon: Truck, matchPrefix: "/sales" },
+  { label: "Vendas", href: "/sales", Icon: Truck, matchPrefix: "/sales" },
+  { label: "Operações", href: "/operations", Icon: Calendar, matchPrefix: "/operations" },
+  { label: "Colaboradores", href: "/users", Icon: Users, matchPrefix: "/users" },
+  { label: "Comissões", href: "/commissions", Icon: DollarSign, matchPrefix: "/commissions" },
+  { label: "Metas", href: "/goals", Icon: Target, matchPrefix: "/goals" },
+  { label: "Empresa", href: "/settings/company", Icon: Building2, matchPrefix: "/settings/company" },
   { label: "Sistema UI", href: "/design-system", Icon: Layers },
-  { label: "Configuracoes", href: "/settings", Icon: Settings },
+  { label: "Configurações", href: "/settings", Icon: Settings },
 ];
 
 function isActivePath(pathname: string, item: NavItem) {

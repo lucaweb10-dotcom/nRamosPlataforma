@@ -57,6 +57,8 @@ async function loadSidebarIdentity(userId: string) {
 }
 
 export default async function Sidebar({ userId, userEmail }: SidebarProps) {
+  const identity = await loadSidebarIdentity(userId);
+
   return (
     <aside className="flex h-screen w-64 flex-shrink-0 flex-col border-r border-white/5 bg-bg-primary/50 p-4 transition-colors backdrop-blur-xl">
       <div className="mb-10 px-2">
@@ -67,6 +69,25 @@ export default async function Sidebar({ userId, userEmail }: SidebarProps) {
           <h1 className="text-xl font-bold tracking-tighter text-text-primary">
             MoveFlow
           </h1>
+        </div>
+      </div>
+
+      <div className="mb-6 rounded-lg bg-surface-card p-3 border border-white/5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand/20 text-brand font-bold text-sm">
+            {identity.fullName.charAt(0).toUpperCase()}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-text-primary truncate">
+              {identity.fullName}
+            </p>
+            <p className="text-xs text-text-secondary truncate">
+              {identity.companyName}
+            </p>
+            <p className="text-[10px] font-medium text-brand uppercase tracking-wider">
+              {identity.role}
+            </p>
+          </div>
         </div>
       </div>
 

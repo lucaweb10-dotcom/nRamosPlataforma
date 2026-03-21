@@ -1,12 +1,11 @@
 import { Suspense } from "react";
 import ErrorState from "../../../components/ui/ErrorState";
 import { getDashboardDataAction } from "../../../actions/dashboard";
+import { createClient } from "../../../lib/supabase/server";
+import { createAdminClient } from "../../../lib/supabase/admin";
 
 import DashboardHeader from "../../../components/dashboard/DashboardHeader";
-import DashboardMetrics from "../../../components/dashboard/DashboardMetrics";
-import DashboardRanking from "../../../components/dashboard/DashboardRanking";
-import DashboardActivityLog from "../../../components/dashboard/DashboardActivityLog";
-import DashboardQuickAction from "../../../components/dashboard/DashboardQuickAction";
+import DashboardRealtimeWrapper from "../../../components/dashboard/DashboardRealtimeWrapper";
 
 export const revalidate = 0; 
 
@@ -19,6 +18,22 @@ export default async function DashboardPage({
 }) {
   const resolvedSearchParams = await searchParams;
   const timeframe = (resolvedSearchParams.timeframe as Timeframe) || "MONTH";
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  let companyId = "";
+  if (user) {
+    const adminSupabase = createAdminClient();
+    const { data: profile } = await adminSupabase
+      .from("profiles")
+      .select("company_id")
+      .eq("id", user.id)
+      .single();
+    companyId = profile?.company_id || "";
+  }
+
+  const currentMonth = new Date().toISOString().slice(0, 7) + "-01";
 
   try {
     const { data, error } = await getDashboardDataAction(timeframe);
@@ -38,31 +53,18 @@ export default async function DashboardPage({
       );
     }
 
-    const { leaderboard, metrics } = data;
-
     return (
       <section className="space-y-8 animate-in fade-in duration-1000 pb-20">
         <Suspense fallback={<div className="h-20 w-full animate-pulse bg-white/5 rounded-2xl" />}>
           <DashboardHeader />
         </Suspense>
 
-        <div className="grid gap-6 grid-cols-1 md:grid-cols-12">
-          <div className="md:col-span-12">
-            <DashboardMetrics leaderboard={leaderboard} metrics={metrics as any} />
-          </div>
-
-          <div className="md:col-span-12">
-            <DashboardRanking leaderboard={leaderboard} />
-          </div>
-
-          <div className="md:col-span-8">
-            <DashboardActivityLog leaderboard={leaderboard} />
-          </div>
-
-          <div className="md:col-span-4">
-            <DashboardQuickAction />
-          </div>
-        </div>
+        <DashboardRealtimeWrapper
+          initialData={data}
+          companyId={companyId}
+          timeframe={timeframe}
+          currentMonth={currentMonth}
+        />
       </section>
     );
   } catch (err: any) {

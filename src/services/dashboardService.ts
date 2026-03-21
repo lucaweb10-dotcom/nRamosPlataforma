@@ -6,10 +6,34 @@ export class DashboardService {
 
   async getDashboardData(companyId: string, timeframe: Timeframe = "MONTH"): Promise<{ data: DashboardData | null; error: string | null }> {
     try {
+      // Define o início do período conforme o timeframe selecionado (UTC para consistência)
       let dateFilter = new Date();
-      if (timeframe === "MONTH") {
-        dateFilter.setUTCDate(1);
-        dateFilter.setUTCHours(0, 0, 0, 0);
+      switch (timeframe) {
+        case "DAY": {
+          // Início do dia atual (UTC)
+          dateFilter.setUTCHours(0, 0, 0, 0);
+          break;
+        }
+        case "WEEK": {
+          // Início da semana atual (segunda-feira, UTC)
+          const day = dateFilter.getUTCDay(); // 0=Domingo, 1=Segunda, ...
+          const diffToMonday = day === 0 ? -6 : 1 - day; // Se domingo, volta 6 dias; senão, ajusta até segunda
+          dateFilter.setUTCDate(dateFilter.getUTCDate() + diffToMonday);
+          dateFilter.setUTCHours(0, 0, 0, 0);
+          break;
+        }
+        case "MONTH": {
+          // Início do mês atual (UTC)
+          dateFilter.setUTCDate(1);
+          dateFilter.setUTCHours(0, 0, 0, 0);
+          break;
+        }
+        case "YEAR": {
+          // Início do ano atual (UTC)
+          dateFilter.setUTCMonth(0, 1); // 1º de janeiro
+          dateFilter.setUTCHours(0, 0, 0, 0);
+          break;
+        }
       }
 
       const { data: sales, error: salesError } = await this.supabase
