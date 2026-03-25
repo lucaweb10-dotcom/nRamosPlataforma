@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 
 import Sidebar from "../../components/features/navigation/Sidebar";
 import Topbar from "../../components/features/navigation/Topbar";
@@ -59,6 +60,20 @@ async function loadUserIdentity(userId: string) {
   }
 }
 
+function getPageTitle(pathname: string): string {
+  // Remover trailing slashes e normalizar
+  const normalizedPath = pathname.replace(/\/$/, '');
+  
+  // Verificar se contém alguma das rotas conhecidas
+  if (normalizedPath.includes('/sales')) return 'Vendas';
+  if (normalizedPath.includes('/operations')) return 'Operações';
+  if (normalizedPath.includes('/users')) return 'Colaboradores';
+  if (normalizedPath.includes('/commissions')) return 'Comissões';
+  if (normalizedPath.includes('/goals')) return 'Metas';
+  
+  return 'Dashboard';
+}
+
 export default async function DashboardLayout({ children }: DashboardLayoutProps) {
   const supabase = await createClient();
   const {
@@ -77,13 +92,18 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
     ? user.email.split('@')[0] 
     : identity.userName;
 
+  // Obter pathname da rota atual
+  const headersList = await headers();
+  const pathname = headersList.get('x-pathname') || '/dashboard';
+  const pageTitle = getPageTitle(pathname);
+
   return (
     <ToastProvider>
       <div className="flex h-screen overflow-hidden bg-bg-primary text-text-primary transition-colors">
         <Sidebar userEmail={user.email ?? ""} userId={user.id} />
 
         <div className="flex flex-1 flex-col overflow-hidden">
-          <Topbar userName={userName} companyName={identity.companyName} userRole={identity.userRole} />
+          <Topbar userName={userName} companyName={identity.companyName} userRole={identity.userRole} pageTitle={pageTitle} />
           <main className="flex-1 overflow-y-auto p-6 md:p-10">
             <div className="mx-auto max-w-[1200px]">{children}</div>
           </main>

@@ -59,7 +59,8 @@ export async function getCommissionsAction() {
           final_value,
           sale_value,
           status,
-          created_at
+          created_at,
+          sale_date
         )
       `)
       .eq("company_id", profile.company_id)

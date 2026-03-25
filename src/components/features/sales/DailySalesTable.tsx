@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2, Save, Plus } from "lucide-react";
+import { Plus, Trash2, Loader2 } from "lucide-react";
+import { useToast } from "@/components/providers/ToastProvider";
 import type { Sale } from "@/types";
 
 type DailySaleRow = {
@@ -36,6 +37,7 @@ export default function DailySalesTable({
   onDeleteSale,
   selectedDate,
 }: DailySalesTableProps) {
+  const toast = useToast();
   const [newRow, setNewRow] = useState<DailySaleRow>({
     seller_id: "",
     seller_name: "",
@@ -54,7 +56,7 @@ export default function DailySalesTable({
 
   const handleAddRow = async () => {
     if (!newRow.seller_id || !newRow.client_name || newRow.sale_value <= 0) {
-      alert("Preencha pelo menos: Vendedor, Cliente e Valor");
+      toast.error("Campos obrigatórios", "Preencha pelo menos: Vendedor, Cliente e Valor");
       return;
     }
 

@@ -659,7 +659,7 @@ export default function SalesTable({ sales, onEdit, onView, onRefresh, userRole 
           setIsCanceling(false);
           
           if (error) {
-            alert("Erro ao cancelar venda: " + error);
+            toast.error("Erro ao cancelar", error);
           } else {
             setCancelModalOpen(false);
             setSaleToCancel(null);

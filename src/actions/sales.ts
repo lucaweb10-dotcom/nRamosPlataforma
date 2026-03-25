@@ -80,6 +80,43 @@ export async function updateSaleAction(saleId: string, saleData: Partial<Sale>) 
     }
 
     const adminSupabase = createAdminClient();
+    
+    // Buscar perfil do usuário para verificar role
+    const { data: profile } = await adminSupabase
+      .from("profiles")
+      .select("role, company_id")
+      .eq("id", user.id)
+      .single();
+    
+    // Se for vendedor, aplicar restrições
+    if (profile?.role === "VENDEDOR") {
+      const { data: sale } = await adminSupabase
+        .from("sales")
+        .select("seller_id")
+        .eq("id", saleId)
+        .single();
+      
+      // Vendedor pode alterar status de qualquer venda
+      // Mas só pode editar outros campos de suas próprias vendas
+      const attemptedFields = Object.keys(saleData).filter(key => key !== "updated_by");
+      const isOnlyStatusChange = attemptedFields.length === 1 && attemptedFields[0] === "status";
+      
+      // Se não for apenas mudança de status, verificar se é a própria venda
+      if (!isOnlyStatusChange && sale && sale.seller_id !== user.id) {
+        return { data: null, error: "Você só pode alterar o status de vendas de outros vendedores. Para editar outras informações, a venda deve ser sua." };
+      }
+      
+      // Se for venda de outro vendedor, só pode alterar status
+      if (sale && sale.seller_id !== user.id) {
+        const allowedFields = ["status"];
+        const unauthorizedFields = attemptedFields.filter(field => !allowedFields.includes(field));
+        
+        if (unauthorizedFields.length > 0) {
+          return { data: null, error: "Você só pode alterar o status de vendas de outros vendedores." };
+        }
+      }
+    }
+    
     const salesService = new SalesService(adminSupabase);
     
     return await salesService.updateSale(saleId, {

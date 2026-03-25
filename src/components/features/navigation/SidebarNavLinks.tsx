@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Settings, Truck, Layers, Calendar, Users, DollarSign, Target, Building2 } from "lucide-react";
+import { Home, Settings, Truck, Layers, Calendar, Users, DollarSign, Target, Building2, FileText } from "lucide-react";
 
 type NavItem = {
   label: string;
@@ -18,7 +19,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Colaboradores", href: "/users", Icon: Users, matchPrefix: "/users" },
   { label: "Comissões", href: "/commissions", Icon: DollarSign, matchPrefix: "/commissions" },
   { label: "Metas", href: "/goals", Icon: Target, matchPrefix: "/goals" },
-  { label: "Empresa", href: "/settings/company", Icon: Building2, matchPrefix: "/settings/company" },
+  { label: "Relatórios", href: "/reports", Icon: FileText, matchPrefix: "/reports" },
   { label: "Sistema UI", href: "/design-system", Icon: Layers },
   { label: "Configurações", href: "/settings", Icon: Settings },
 ];
@@ -33,24 +34,49 @@ function isActivePath(pathname: string, item: NavItem) {
 
 export default function SidebarNavLinks() {
   const pathname = usePathname();
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const loadUserRole = async () => {
+      const { getUserProfileAction } = await import("@/actions/getUserProfile");
+      const result = await getUserProfileAction();
+      if (!result.error && result.data) {
+        setUserRole(result.data.role);
+      }
+      setIsLoading(false);
+    };
+    loadUserRole();
+  }, []);
+
+  // Não renderizar até carregar o perfil para evitar flash
+  if (isLoading) {
+    return null;
+  }
 
   return (
-    <nav className="mt-4 space-y-1 text-sm">
-      {NAV_ITEMS.map((item) => {
+    <nav className="space-y-1.5">
+      {NAV_ITEMS.filter((item) => {
+        // Ocultar Colaboradores para vendedores
+        if (item.href === "/users" && userRole === "VENDEDOR") {
+          return false;
+        }
+        return true;
+      }).map((item) => {
         const active = isActivePath(pathname, item);
 
         return (
           <Link
             key={item.href}
             className={[
-              "group flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200",
+              "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-all duration-200",
               active
-                ? "bg-white/10 text-text-primary shadow-sm"
-                : "text-text-secondary hover:bg-white/5 hover:text-text-primary",
+                ? "bg-gradient-to-r from-[#FB3640] to-[#FB3640]/90 text-white shadow-lg shadow-[#FB3640]/20"
+                : "text-[#A8B0AD] hover:bg-[#19352D] hover:text-[#DADADA]",
             ].join(" ")}
             href={item.href}
           >
-            <item.Icon size={16} />
+            <item.Icon size={18} className={active ? "" : "group-hover:scale-110 transition-transform"} />
             {item.label}
           </Link>
         );

@@ -1,5 +1,7 @@
+import Link from "next/link";
 import Card from "../../../components/ui/Card";
 import { LogOut } from "lucide-react";
+import Image from "next/image";
 import { createClient } from "../../../lib/supabase/server";
 import SidebarNavLinks from "./SidebarNavLinks";
 import { logoutAction } from "../../../lib/application/auth/logoutAction";
@@ -60,41 +62,33 @@ export default async function Sidebar({ userId, userEmail }: SidebarProps) {
   const identity = await loadSidebarIdentity(userId);
 
   return (
-    <aside className="flex h-screen w-64 flex-shrink-0 flex-col border-r border-white/5 bg-bg-primary/50 p-4 transition-colors backdrop-blur-xl">
-      <div className="mb-10 px-2">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-primary font-black text-white shadow-lg shadow-brand-primary/20 ring-1 ring-white/10">
-            M
+    <aside className="flex h-screen w-64 flex-shrink-0 flex-col bg-gradient-to-b from-[#0E1F18] to-[#071A13] border-r-2 border-[#19352D] transition-colors">
+      <Link href="/dashboard" className="p-4 border-b-2 border-[#19352D] hover:bg-[#19352D]/30 transition-all cursor-pointer">
+        <div className="flex items-center gap-2">
+          <div className="relative h-12 w-12 flex items-center justify-center">
+            <Image 
+              src="/logo-nramos.png" 
+              alt="nRamos Logo" 
+              fill
+              quality={100}
+              className="object-contain"
+            />
           </div>
-          <h1 className="text-xl font-bold tracking-tighter text-text-primary">
-            MoveFlow
-          </h1>
-        </div>
-      </div>
-
-      <div className="mb-6 rounded-lg bg-surface-card p-3 border border-white/5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand/20 text-brand font-bold text-sm">
-            {identity.fullName.charAt(0).toUpperCase()}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-text-primary truncate">
-              {identity.fullName}
-            </p>
-            <p className="text-xs text-text-secondary truncate">
-              {identity.companyName}
-            </p>
-            <p className="text-[10px] font-medium text-brand uppercase tracking-wider">
-              {identity.role}
+          <div>
+            <h1 className="text-base font-bold text-[#DADADA] tracking-tight">
+              nRamos
+            </h1>
+            <p className="text-[7px] text-[#A8B0AD] font-medium uppercase tracking-wider">
+              MUDANÇAS E GUARDA MÓVEIS
             </p>
           </div>
         </div>
-      </div>
+      </Link>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto px-3 py-2 mt-4">
         <nav className="space-y-6">
           <div>
-            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-text-secondary/40">
+            <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-widest text-[#A8B0AD]/50">
               Menu Principal
             </p>
             <SidebarNavLinks />
@@ -102,22 +96,16 @@ export default async function Sidebar({ userId, userEmail }: SidebarProps) {
         </nav>
       </div>
 
-      <div className="mt-auto border-t border-white/5 pt-4 space-y-4">
+      <div className="mt-auto border-t-2 border-[#19352D] p-4">
         <form action={logoutAction}>
           <button 
             type="submit"
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-status-error hover:bg-status-error/10 transition-colors group"
+            className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white bg-[#FB3640] hover:bg-[#FB3640]/90 transition-all shadow-lg hover:shadow-xl group"
           >
             <LogOut size={16} className="group-hover:translate-x-0.5 transition-transform" />
-            Sair da Plataforma
+            Sair
           </button>
         </form>
-        
-        <div className="px-3">
-          <p className="text-[10px] font-medium text-text-secondary/40">
-            v2.0.1 Elite Edition
-          </p>
-        </div>
       </div>
     </aside>
   );

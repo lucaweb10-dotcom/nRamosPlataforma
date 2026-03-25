@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Calendar, Truck, Loader2, MapPin, Clock, Filter, Package, CheckCircle, XCircle, AlertCircle, LayoutGrid, List } from "lucide-react";
+import { Calendar, Truck, Loader2, MapPin, Clock, Filter, Package, CheckCircle, XCircle, AlertCircle, LayoutGrid, List, Search, X } from "lucide-react";
 import { getSalesAction, updateSaleAction } from "@/actions/sales";
 import { getUserProfileAction } from "@/actions/getUserProfile";
 import OperationCard from "@/components/features/operations/OperationCard";
@@ -15,11 +15,12 @@ export default function OperationsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [userRole, setUserRole] = useState<UserRole>("VENDEDOR");
   const [filterStatus, setFilterStatus] = useState<string>("all");
-  const [filterDate, setFilterDate] = useState<"today" | "next3days" | "nextweek" | "next30days" | "past" | "custom" | "all">("all");
+  const [filterDate, setFilterDate] = useState<"today" | "next3days" | "nextweek" | "next30days" | "past" | "custom" | "all">("today");
   const [customStartDate, setCustomStartDate] = useState<string>("");
   const [customEndDate, setCustomEndDate] = useState<string>("");
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const [selectedOperation, setSelectedOperation] = useState<Sale | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   useEffect(() => {
     loadData();
@@ -27,6 +28,14 @@ export default function OperationsPage() {
 
   const loadData = async () => {
     setIsLoading(true);
+    
+    // Executar transição automática de vendas aprovadas para EM_OPERACAO
+    try {
+      await fetch('/api/cron/auto-transition-sales', { method: 'POST' });
+    } catch (error) {
+      console.error('Erro ao executar auto-transição:', error);
+    }
+    
     const [salesResult, profileResult] = await Promise.all([
       getSalesAction(),
       getUserProfileAction(),
@@ -67,7 +76,18 @@ export default function OperationsPage() {
   };
 
   const getFilteredOperations = () => {
-    let filtered = sales;
+    // Excluir vendas com status ORCAMENTO da tela de operações
+    let filtered = sales.filter((sale) => sale.status !== "ORCAMENTO");
+
+    // Filter by search query (name or phone)
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter((sale) => {
+        const clientName = sale.client_name?.toLowerCase() || "";
+        const clientPhone = sale.client_phone?.toLowerCase() || "";
+        return clientName.includes(query) || clientPhone.includes(query);
+      });
+    }
 
     // Filter by status
     if (filterStatus !== "all") {
@@ -138,10 +158,12 @@ export default function OperationsPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "PENDENTE_OPERACAO":
-        return "bg-[#F5A524]/10 text-[#F5A524] border-[#F5A524]/20";
-      case "EM_OPERACAO":
+      case "ORCAMENTO":
         return "bg-[#3FA7FF]/10 text-[#3FA7FF] border-[#3FA7FF]/20";
+      case "APROVADO":
+        return "bg-[#2ECC71]/10 text-[#2ECC71] border-[#2ECC71]/20";
+      case "EM_OPERACAO":
+        return "bg-[#F5A524]/10 text-[#F5A524] border-[#F5A524]/20";
       case "CONCLUIDO":
         return "bg-[#2ECC71]/10 text-[#2ECC71] border-[#2ECC71]/20";
       case "CANCELADO":
@@ -153,8 +175,10 @@ export default function OperationsPage() {
 
   const getStatusLabel = (status: string) => {
     switch (status) {
-      case "PENDENTE_OPERACAO":
-        return "Pendente";
+      case "ORCAMENTO":
+        return "Orçamento";
+      case "APROVADO":
+        return "Aprovado";
       case "EM_OPERACAO":
         return "Em Operação";
       case "CONCLUIDO":
@@ -166,7 +190,7 @@ export default function OperationsPage() {
     }
   };
 
-  const canManageOperations = userRole === "ADMIN" || userRole === "ADMINISTRATIVO";
+  const canManageOperations = userRole === "ADMIN" || userRole === "ADMINISTRATIVO" || userRole === "VENDEDOR";
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", {
@@ -215,13 +239,13 @@ export default function OperationsPage() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-[#0E1F18] rounded-lg border border-[#19352D] p-6">
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 bg-[#F5A524]/10 rounded-lg">
-              <Clock className="w-5 h-5 text-[#F5A524]" />
+            <div className="p-2 bg-[#2ECC71]/10 rounded-lg">
+              <CheckCircle className="w-5 h-5 text-[#2ECC71]" />
             </div>
-            <p className="text-sm font-medium text-[#A8B0AD]">Pendentes</p>
+            <p className="text-sm font-medium text-[#A8B0AD]">Aprovadas</p>
           </div>
           <p className="text-2xl font-bold text-[#DADADA]">
-            {sales.filter((s) => s.status === "PENDENTE_OPERACAO").length}
+            {sales.filter((s) => s.status === "APROVADO").length}
           </p>
         </div>
 
@@ -256,12 +280,39 @@ export default function OperationsPage() {
             </div>
             <p className="text-sm font-medium text-[#A8B0AD]">Total</p>
           </div>
-          <p className="text-2xl font-bold text-[#DADADA]">{sales.length}</p>
+          <p className="text-2xl font-bold text-[#DADADA]">
+            {sales.filter((s) => s.status !== "ORCAMENTO").length}
+          </p>
         </div>
       </div>
 
       {/* FILTROS */}
       <div className="bg-gradient-to-br from-[#0E1F18] to-[#071A13] rounded-xl border-2 border-[#19352D] p-4 space-y-4">
+        {/* Busca por Nome ou Telefone */}
+        <div>
+          <div className="flex items-center gap-2 mb-3">
+            <Search className="w-4 h-4 text-[#F5A524]" />
+            <h3 className="text-sm font-bold text-[#DADADA]">Buscar Operação</h3>
+          </div>
+          <div className="relative">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Nome do cliente ou telefone..."
+              className="w-full px-3 py-2 bg-[#071A13] border-2 border-[#19352D] rounded-lg text-[#DADADA] text-sm placeholder:text-[#A8B0AD]/50 focus:outline-none focus:border-[#F5A524] transition-colors"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A8B0AD] hover:text-[#F5A524] transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Filtro por Data */}
         <div>
           <div className="flex items-center gap-2 mb-3">
@@ -320,16 +371,6 @@ export default function OperationsPage() {
               Próximos 30 Dias
             </button>
             <button
-              onClick={() => setFilterDate("custom")}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                filterDate === "custom"
-                  ? "bg-[#3FA7FF] text-white"
-                  : "bg-[#071A13] text-[#A8B0AD] border border-[#19352D] hover:border-[#3FA7FF]"
-              }`}
-            >
-              Personalizado
-            </button>
-            <button
               onClick={() => setFilterDate("past")}
               className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
                 filterDate === "past"
@@ -338,6 +379,16 @@ export default function OperationsPage() {
               }`}
             >
               Anteriores
+            </button>
+            <button
+              onClick={() => setFilterDate("custom")}
+              className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                filterDate === "custom"
+                  ? "bg-[#3FA7FF] text-white"
+                  : "bg-[#071A13] text-[#A8B0AD] border border-[#19352D] hover:border-[#3FA7FF]"
+              }`}
+            >
+              Personalizado
             </button>
           </div>
           
@@ -369,7 +420,7 @@ export default function OperationsPage() {
         {/* Filtro por Status */}
         <div>
           <div className="flex items-center gap-2 mb-3">
-            <Filter className="w-4 h-4 text-[#FB3640]" />
+            <Filter className="w-4 h-4 text-[#F5A524]" />
             <h3 className="text-sm font-bold text-[#DADADA]">Filtrar por Status</h3>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
@@ -384,21 +435,21 @@ export default function OperationsPage() {
             Todos
           </button>
           <button
-            onClick={() => setFilterStatus("PENDENTE_OPERACAO")}
+            onClick={() => setFilterStatus("APROVADO")}
             className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-              filterStatus === "PENDENTE_OPERACAO"
-                ? "bg-[#F5A524] text-[#000F08]"
-                : "bg-[#071A13] text-[#A8B0AD] border border-[#19352D] hover:border-[#F5A524]"
+              filterStatus === "APROVADO"
+                ? "bg-[#2ECC71] text-white"
+                : "bg-[#071A13] text-[#A8B0AD] border border-[#19352D] hover:border-[#2ECC71]"
             }`}
           >
-            Pendentes
+            Aprovadas
           </button>
           <button
             onClick={() => setFilterStatus("EM_OPERACAO")}
             className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
               filterStatus === "EM_OPERACAO"
-                ? "bg-[#3FA7FF] text-white"
-                : "bg-[#071A13] text-[#A8B0AD] border border-[#19352D] hover:border-[#3FA7FF]"
+                ? "bg-[#F5A524] text-[#000F08]"
+                : "bg-[#071A13] text-[#A8B0AD] border border-[#19352D] hover:border-[#F5A524]"
             }`}
           >
             Em Operação
@@ -451,6 +502,7 @@ export default function OperationsPage() {
                   key={operation.id}
                   operation={operation}
                   canManage={canManageOperations}
+                  onStatusChange={handleStatusChange}
                   onClick={() => setSelectedOperation(operation)}
                 />
               ))}

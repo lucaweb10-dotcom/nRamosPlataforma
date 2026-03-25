@@ -48,19 +48,19 @@ export default function Toast({
   const getStyles = () => {
     switch (type) {
       case "success":
-        return "bg-[#2ECC71]/10 border-[#2ECC71]/20";
+        return "bg-[#2ECC71]/30 border-[#2ECC71]/50";
       case "error":
-        return "bg-[#FB3640]/10 border-[#FB3640]/20";
+        return "bg-[#FB3640]/30 border-[#FB3640]/50";
       case "warning":
-        return "bg-[#F5A524]/10 border-[#F5A524]/20";
+        return "bg-[#F5A524]/30 border-[#F5A524]/50";
       case "info":
-        return "bg-[#3FA7FF]/10 border-[#3FA7FF]/20";
+        return "bg-[#3FA7FF]/30 border-[#3FA7FF]/50";
     }
   };
 
   return (
     <div
-      className={`flex items-start gap-3 p-4 rounded-lg border ${getStyles()} backdrop-blur-sm shadow-lg animate-in slide-in-from-right duration-300`}
+      className={`flex items-start gap-3 p-4 rounded-lg border ${getStyles()} bg-[#0E1F18] backdrop-blur-sm shadow-2xl animate-in slide-in-from-right duration-300`}
     >
       <div className="flex-shrink-0 mt-0.5">{getIcon()}</div>
       <div className="flex-1 min-w-0">

@@ -10,7 +10,7 @@ export type Profile = {
   role?: UserRole;
 };
 
-export type SaleStatus = "ORCAMENTO" | "PENDENTE_OPERACAO" | "EM_OPERACAO" | "CONCLUIDO" | "CANCELADO";
+export type SaleStatus = "ORCAMENTO" | "APROVADO" | "PENDENTE_OPERACAO" | "EM_OPERACAO" | "CONCLUIDO" | "CANCELADO";
 
 export type MoveType = "RESIDENCIAL" | "COMERCIAL" | "INTERESTADUAL";
 
@@ -78,11 +78,14 @@ export type Sale = {
   // Comissão
   commission_percentage?: number;
   commission_value?: number;
+  auxiliary_seller_id?: string;
+  auxiliary_commission_percentage?: number;
   
   // Observações
   special_items?: string;
   observations?: string;
   internal_notes?: string;
+  cancellation_reason?: string;
   
   // Datas
   sale_date?: string;
@@ -122,6 +125,7 @@ export type SalesGoal = {
   seller_id: string;
   month: string;
   goal_amount: number;
+  include_insurance?: boolean;
   created_at: string;
   updated_at: string;
   deleted_at?: string | null;
@@ -132,6 +136,7 @@ export type CompanyGoal = {
   company_id: string;
   month: string;
   goal_amount: number;
+  include_insurance?: boolean;
   created_at: string;
   updated_at: string;
   deleted_at?: string | null;
@@ -214,6 +219,8 @@ export type Commission = {
   seller_id: string;
   commission_percentage: number;
   commission_value: number;
+  is_auxiliary?: boolean;
+  main_commission_id?: string;
   created_at: string;
   updated_at: string;
   deleted_at?: string | null;

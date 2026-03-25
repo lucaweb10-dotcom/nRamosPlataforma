@@ -1,332 +1,153 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Calendar, Download, Loader2, TrendingUp, DollarSign, Package, CheckCircle } from "lucide-react";
-import { getSalesAction } from "@/actions/sales";
-import { getUserProfileAction } from "@/actions/getUserProfile";
-import { exportToCSV, formatSaleForExport } from "@/lib/utils/exportToCSV";
-import type { Sale } from "@/types";
-import type { UserRole } from "@/lib/permissions/roleGuards";
+import { useState } from "react";
+import { FileText, TrendingUp, DollarSign, Users, Calendar, Package, BarChart3, PieChart, Target, Clock } from "lucide-react";
+
+type ReportType = 
+  | "sales-summary" 
+  | "sales-by-seller" 
+  | "sales-by-period" 
+  | "commissions" 
+  | "operations" 
+  | "conversion" 
+  | "performance" 
+  | "financial";
 
 export default function ReportsPage() {
-  const [sales, setSales] = useState<Sale[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [userRole, setUserRole] = useState<UserRole>("VENDEDOR");
-  const [periodFilter, setPeriodFilter] = useState<"today" | "week" | "month" | "year" | "custom">("month");
-  const [filterDateFrom, setFilterDateFrom] = useState<string>("");
-  const [filterDateTo, setFilterDateTo] = useState<string>("");
+  const [selectedReport, setSelectedReport] = useState<ReportType | null>(null);
 
-  useEffect(() => {
-    loadUserProfile();
-    loadSales();
-  }, []);
-
-  useEffect(() => {
-    handlePeriodChange(periodFilter);
-  }, [periodFilter]);
-
-  const loadUserProfile = async () => {
-    const { data } = await getUserProfileAction();
-    if (data) {
-      setUserRole(data.role);
-    }
-  };
-
-  const loadSales = async () => {
-    setIsLoading(true);
-    const { data, error } = await getSalesAction();
-    if (error) {
-      setError(error);
-    } else {
-      setSales(data || []);
-    }
-    setIsLoading(false);
-  };
-
-  const handlePeriodChange = (period: "today" | "week" | "month" | "year" | "custom") => {
-    const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
-    
-    switch (period) {
-      case "today":
-        setFilterDateFrom(todayStr);
-        setFilterDateTo(todayStr);
-        break;
-      case "week":
-        const weekAgo = new Date(today);
-        weekAgo.setDate(today.getDate() - 7);
-        setFilterDateFrom(weekAgo.toISOString().split('T')[0]);
-        setFilterDateTo(todayStr);
-        break;
-      case "month":
-        const monthAgo = new Date(today);
-        monthAgo.setMonth(today.getMonth() - 1);
-        setFilterDateFrom(monthAgo.toISOString().split('T')[0]);
-        setFilterDateTo(todayStr);
-        break;
-      case "year":
-        const yearAgo = new Date(today);
-        yearAgo.setFullYear(today.getFullYear() - 1);
-        setFilterDateFrom(yearAgo.toISOString().split('T')[0]);
-        setFilterDateTo(todayStr);
-        break;
-      case "custom":
-        break;
-    }
-  };
-
-  // Filter completed sales only
-  const completedSales = sales.filter(sale => sale.status === "CONCLUIDO");
-
-  // Apply date filter
-  const filteredSales = completedSales.filter(sale => {
-    if (filterDateFrom) {
-      const saleDate = new Date(sale.created_at);
-      const fromDate = new Date(filterDateFrom);
-      fromDate.setHours(0, 0, 0, 0);
-      if (saleDate < fromDate) return false;
-    }
-    
-    if (filterDateTo) {
-      const saleDate = new Date(sale.created_at);
-      const toDate = new Date(filterDateTo);
-      toDate.setHours(23, 59, 59, 999);
-      if (saleDate > toDate) return false;
-    }
-    
-    return true;
-  });
-
-  const totalValue = filteredSales.reduce((sum, sale) => sum + (sale.final_value || sale.sale_value || 0), 0);
-  const averageValue = filteredSales.length > 0 ? totalValue / filteredSales.length : 0;
-
-  const handleExport = () => {
-    const formattedData = filteredSales.map(formatSaleForExport);
-    exportToCSV(formattedData, `relatorio_vendas_${new Date().toISOString().split('T')[0]}`);
-  };
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="w-8 h-8 text-[#FB3640] animate-spin" />
-          <p className="text-sm text-[#A8B0AD]">Carregando relatórios...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold text-[#DADADA]">Relatórios de Vendas</h1>
-          <p className="text-sm text-[#A8B0AD] mt-1">Vendas finalizadas e concluídas</p>
-        </div>
-        <div className="bg-[#FB3640]/10 border border-[#FB3640] rounded-lg p-4">
-          <p className="text-sm text-[#FB3640]">Erro ao carregar relatórios: {error}</p>
-        </div>
-      </div>
-    );
-  }
+  const reports = [
+    {
+      id: "sales-summary" as ReportType,
+      title: "Resumo de Vendas",
+      description: "Visão geral de todas as vendas com métricas principais",
+      icon: BarChart3,
+      color: "#2ECC71",
+    },
+    {
+      id: "sales-by-seller" as ReportType,
+      title: "Vendas por Vendedor",
+      description: "Performance individual de cada vendedor",
+      icon: Users,
+      color: "#3FA7FF",
+    },
+    {
+      id: "sales-by-period" as ReportType,
+      title: "Vendas por Período",
+      description: "Análise temporal de vendas (diário, semanal, mensal)",
+      icon: Calendar,
+      color: "#F5A524",
+    },
+    {
+      id: "commissions" as ReportType,
+      title: "Comissões",
+      description: "Relatório detalhado de comissões pagas e pendentes",
+      icon: DollarSign,
+      color: "#2ECC71",
+    },
+    {
+      id: "operations" as ReportType,
+      title: "Operações",
+      description: "Status e histórico de operações realizadas",
+      icon: Package,
+      color: "#F5A524",
+    },
+    {
+      id: "conversion" as ReportType,
+      title: "Taxa de Conversão",
+      description: "Análise de conversão de orçamentos em vendas",
+      icon: TrendingUp,
+      color: "#3FA7FF",
+    },
+    {
+      id: "performance" as ReportType,
+      title: "Performance de Metas",
+      description: "Acompanhamento de metas individuais e da equipe",
+      icon: Target,
+      color: "#FB3640",
+    },
+    {
+      id: "financial" as ReportType,
+      title: "Relatório Financeiro",
+      description: "Faturamento, ticket médio e análise financeira",
+      icon: PieChart,
+      color: "#2ECC71",
+    },
+  ];
 
   return (
     <div className="space-y-6">
       {/* HEADER */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-[#DADADA]">Relatórios de Vendas</h1>
-          <p className="text-sm text-[#A8B0AD] mt-1">
-            Vendas finalizadas e concluídas
-          </p>
-        </div>
-        <button
-          onClick={handleExport}
-          disabled={filteredSales.length === 0}
-          className="flex items-center gap-2 px-4 py-2 bg-[#2ECC71] text-white rounded-lg font-medium hover:bg-[#2ECC71]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <Download className="w-5 h-5" />
-          Exportar CSV
-        </button>
+      <div>
+        <h1 className="text-2xl font-bold text-[#DADADA]">Relatórios</h1>
+        <p className="text-sm text-[#A8B0AD] mt-1">
+          Selecione o tipo de relatório que deseja visualizar
+        </p>
       </div>
 
-      {/* PERIOD FILTERS */}
-      <div className="bg-[#0E1F18] rounded-lg border border-[#19352D] p-4">
-        <label className="block text-xs font-medium text-[#A8B0AD] mb-3">
-          Período
-        </label>
-        <div className="flex flex-wrap gap-2 mb-4">
-          <button
-            onClick={() => setPeriodFilter("today")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              periodFilter === "today"
-                ? "bg-[#FB3640] text-white"
-                : "bg-[#071A13] text-[#A8B0AD] hover:bg-[#19352D] hover:text-[#DADADA]"
-            }`}
-          >
-            Hoje
-          </button>
-          <button
-            onClick={() => setPeriodFilter("week")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              periodFilter === "week"
-                ? "bg-[#FB3640] text-white"
-                : "bg-[#071A13] text-[#A8B0AD] hover:bg-[#19352D] hover:text-[#DADADA]"
-            }`}
-          >
-            Última Semana
-          </button>
-          <button
-            onClick={() => setPeriodFilter("month")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              periodFilter === "month"
-                ? "bg-[#FB3640] text-white"
-                : "bg-[#071A13] text-[#A8B0AD] hover:bg-[#19352D] hover:text-[#DADADA]"
-            }`}
-          >
-            Último Mês
-          </button>
-          <button
-            onClick={() => setPeriodFilter("year")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              periodFilter === "year"
-                ? "bg-[#FB3640] text-white"
-                : "bg-[#071A13] text-[#A8B0AD] hover:bg-[#19352D] hover:text-[#DADADA]"
-            }`}
-          >
-            Último Ano
-          </button>
-          <button
-            onClick={() => setPeriodFilter("custom")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              periodFilter === "custom"
-                ? "bg-[#FB3640] text-white"
-                : "bg-[#071A13] text-[#A8B0AD] hover:bg-[#19352D] hover:text-[#DADADA]"
-            }`}
-          >
-            Personalizado
-          </button>
-        </div>
-
-        {periodFilter === "custom" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-[#A8B0AD] mb-1">
-                Data Inicial
-              </label>
-              <input
-                type="date"
-                value={filterDateFrom}
-                onChange={(e) => setFilterDateFrom(e.target.value)}
-                className="w-full px-3 py-2 bg-[#071A13] border border-[#19352D] rounded-lg text-sm text-[#DADADA] focus:outline-none focus:border-[#FB3640] transition-colors"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#A8B0AD] mb-1">
-                Data Final
-              </label>
-              <input
-                type="date"
-                value={filterDateTo}
-                onChange={(e) => setFilterDateTo(e.target.value)}
-                className="w-full px-3 py-2 bg-[#071A13] border border-[#19352D] rounded-lg text-sm text-[#DADADA] focus:outline-none focus:border-[#FB3640] transition-colors"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* STATISTICS */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-[#0E1F18] rounded-lg border border-[#19352D] p-6">
-          <div className="flex items-center gap-3 mb-2">
-            <CheckCircle className="w-5 h-5 text-[#2ECC71]" />
-            <p className="text-xs font-medium text-[#A8B0AD]">Vendas Concluídas</p>
-          </div>
-          <p className="text-2xl font-bold text-[#DADADA]">{filteredSales.length}</p>
-        </div>
-
-        <div className="bg-[#0E1F18] rounded-lg border border-[#19352D] p-6">
-          <div className="flex items-center gap-3 mb-2">
-            <DollarSign className="w-5 h-5 text-[#2ECC71]" />
-            <p className="text-xs font-medium text-[#A8B0AD]">Valor Total</p>
-          </div>
-          <p className="text-2xl font-bold text-[#2ECC71]">
-            {totalValue.toLocaleString("pt-BR", {
-              style: "currency",
-              currency: "BRL",
-            })}
-          </p>
-        </div>
-
-        <div className="bg-[#0E1F18] rounded-lg border border-[#19352D] p-6">
-          <div className="flex items-center gap-3 mb-2">
-            <TrendingUp className="w-5 h-5 text-[#3FA7FF]" />
-            <p className="text-xs font-medium text-[#A8B0AD]">Ticket Médio</p>
-          </div>
-          <p className="text-2xl font-bold text-[#3FA7FF]">
-            {averageValue.toLocaleString("pt-BR", {
-              style: "currency",
-              currency: "BRL",
-            })}
-          </p>
-        </div>
-      </div>
-
-      {/* SALES LIST */}
-      <div className="space-y-3">
-        {filteredSales.length === 0 ? (
-          <div className="bg-[#0E1F18] rounded-lg border border-[#19352D] p-12">
-            <div className="flex flex-col items-center gap-2">
-              <Package className="w-12 h-12 text-[#A8B0AD] opacity-50" />
-              <p className="text-sm text-[#A8B0AD]">Nenhuma venda concluída no período</p>
-            </div>
-          </div>
-        ) : (
-          filteredSales.map((sale) => {
-            const profile = Array.isArray(sale.profiles) ? sale.profiles[0] : sale.profiles;
-            return (
-              <div
-                key={sale.id}
-                className="bg-[#0E1F18] rounded-lg border border-[#19352D] p-4"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0 space-y-2">
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-[#A8B0AD]">
-                        {new Date(sale.created_at).toLocaleDateString("pt-BR")}
-                      </span>
-                      <span className="text-sm font-semibold text-[#DADADA]">
-                        {sale.client_name || sale.title}
-                      </span>
-                    </div>
-                    <div className="text-xs text-[#A8B0AD]">
-                      {sale.origin_city}/{sale.origin_state} → {sale.destination_city}/{sale.destination_state}
-                    </div>
-                    <div className="flex items-center gap-3 text-xs text-[#A8B0AD]">
-                      <span>{sale.move_type}</span>
-                      {profile && <span>• Vendedor: {profile.full_name}</span>}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                    <div className="text-sm font-bold text-[#2ECC71]">
-                      {(sale.final_value || sale.sale_value || 0).toLocaleString("pt-BR", {
-                        style: "currency",
-                        currency: "BRL",
-                      })}
-                    </div>
-                    <span className="inline-flex items-center px-3 py-1 rounded-lg text-xs font-medium bg-[#2ECC71]/10 text-[#2ECC71] border border-[#2ECC71]/30">
-                      Concluída
-                    </span>
-                  </div>
+      {/* REPORT CARDS GRID */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {reports.map((report) => {
+          const Icon = report.icon;
+          return (
+            <button
+              key={report.id}
+              onClick={() => setSelectedReport(report.id)}
+              className="bg-gradient-to-br from-[#0E1F18] to-[#071A13] rounded-xl border-2 border-[#19352D] p-6 hover:border-[#FB3640]/30 transition-all text-left group"
+            >
+              <div className="flex items-start gap-4 mb-4">
+                <div 
+                  className="p-3 rounded-lg transition-all group-hover:scale-110"
+                  style={{ backgroundColor: `${report.color}20` }}
+                >
+                  <Icon 
+                    className="w-6 h-6" 
+                    style={{ color: report.color }}
+                  />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-base font-bold text-[#DADADA] mb-1 group-hover:text-white transition-colors">
+                    {report.title}
+                  </h3>
+                  <p className="text-xs text-[#A8B0AD] leading-relaxed">
+                    {report.description}
+                  </p>
                 </div>
               </div>
-            );
-          })
-        )}
+              <div className="flex items-center justify-end gap-2 text-xs font-semibold text-[#A8B0AD] group-hover:text-[#FB3640] transition-colors">
+                <span>Visualizar</span>
+                <FileText className="w-4 h-4" />
+              </div>
+            </button>
+          );
+        })}
       </div>
+
+      {/* COMING SOON MESSAGE */}
+      {selectedReport && (
+        <div className="bg-gradient-to-br from-[#0E1F18] to-[#071A13] rounded-xl border-2 border-[#19352D] p-8">
+          <div className="flex flex-col items-center gap-4 text-center">
+            <div className="p-4 bg-[#3FA7FF]/10 rounded-full">
+              <Clock className="w-8 h-8 text-[#3FA7FF]" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-[#DADADA] mb-2">
+                Relatório em Desenvolvimento
+              </h3>
+              <p className="text-sm text-[#A8B0AD] max-w-md">
+                Este relatório está sendo desenvolvido e estará disponível em breve. 
+                Você poderá visualizar dados detalhados e exportar em diversos formatos.
+              </p>
+            </div>
+            <button
+              onClick={() => setSelectedReport(null)}
+              className="mt-4 px-6 py-2 bg-[#FB3640] hover:bg-[#FB3640]/90 rounded-lg text-white text-sm font-semibold transition-all"
+            >
+              Voltar
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

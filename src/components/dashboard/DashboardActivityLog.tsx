@@ -27,7 +27,7 @@ export default function DashboardActivityLog({ leaderboard }: DashboardActivityL
           <div className="space-y-3">
             {leaderboard.slice(0, 8).map((l, idx) => (
               <div key={idx} className="flex items-center gap-4 text-[11px] text-text-secondary/60 animate-in fade-in slide-in-from-left duration-500">
-                <span className="text-text-secondary/20">[{new Date().toLocaleTimeString()}]</span>
+                <span className="text-text-secondary/20">[SYNC]</span>
                 <span className="text-status-info">SALE_SYNC</span>
                 <span className="text-text-primary font-bold">{l.seller_name}</span>
                 <span>registrou nova venda</span>

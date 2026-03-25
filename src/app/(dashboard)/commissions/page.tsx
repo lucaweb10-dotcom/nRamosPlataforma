@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { DollarSign, Plus, Loader2, Pencil, Trash2, TrendingUp, Download, Calculator } from "lucide-react";
+import { DollarSign, Plus, Loader2, Pencil, Trash2, TrendingUp, Download, Calculator, Filter, X, Calendar, User } from "lucide-react";
 import { getCommissionsAction, createCommissionAction, updateCommissionAction, deleteCommissionAction } from "@/actions/commissions";
 import { calculateCommissionsAction } from "@/actions/calculateCommissions";
 import { getSalesAction } from "@/actions/sales";
-import { exportToCSV, formatCommissionForExport } from "@/lib/utils/exportToCSV";
+import { exportCommissionsToPDF } from "@/lib/utils/exportToPDF";
 import { useToast } from "@/components/providers/ToastProvider";
 import type { Commission, Sale } from "@/types";
 
@@ -18,6 +18,12 @@ export default function CommissionsPage() {
   const [editingCommission, setEditingCommission] = useState<Commission | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [filterSeller, setFilterSeller] = useState<string>("all");
+  const [filterPeriod, setFilterPeriod] = useState<string>("thisMonth");
+  const [filterMonth, setFilterMonth] = useState<string>(new Date().toISOString().slice(0, 7));
+  const [filterStartDate, setFilterStartDate] = useState<string>("");
+  const [filterEndDate, setFilterEndDate] = useState<string>("");
+  const [viewMode, setViewMode] = useState<"by_sale" | "by_seller">("by_sale");
   const toast = useToast();
 
   const [formData, setFormData] = useState({
@@ -34,6 +40,10 @@ export default function CommissionsPage() {
   const loadData = async () => {
     setIsLoading(true);
     const { getUserProfileAction } = await import("@/actions/getUserProfile");
+    
+    // Calcular comissões automaticamente antes de carregar
+    await calculateCommissionsAction();
+    
     const [commissionsResult, salesResult, profileResult] = await Promise.all([
       getCommissionsAction(),
       getSalesAction(),
@@ -71,7 +81,7 @@ export default function CommissionsPage() {
   const calculateCommissionValue = (percentage: number) => {
     const selectedSale = sales.find((s) => s.id === formData.sale_id);
     if (selectedSale) {
-      const saleValue = selectedSale.final_value || selectedSale.sale_value || 0;
+      const saleValue = selectedSale.sale_value || 0;
       return (saleValue * percentage) / 100;
     }
     return 0;
@@ -144,10 +154,43 @@ export default function CommissionsPage() {
 
   const handleExport = () => {
     try {
-      const dataToExport = commissions.map(formatCommissionForExport);
       const filename = `comissoes_${new Date().toISOString().split('T')[0]}`;
-      exportToCSV(dataToExport, filename);
-      toast.success("Relatório exportado", `${commissions.length} comissões exportadas com sucesso`);
+      
+      // Montar informações do período para o PDF
+      let periodInfo: { label: string; startDate?: string; endDate?: string; sellerName?: string } | undefined;
+      
+      if (filterPeriod === "thisMonth") {
+        const currentMonth = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        periodInfo = { label: `Mês Atual (${currentMonth})` };
+      } else if (filterPeriod === "lastMonth") {
+        const lastMonth = new Date();
+        lastMonth.setMonth(lastMonth.getMonth() - 1);
+        const lastMonthStr = lastMonth.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        periodInfo = { label: `Mês Passado (${lastMonthStr})` };
+      } else if (filterPeriod === "month") {
+        const monthDate = new Date(filterMonth + "-01T12:00:00");
+        const monthStr = monthDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        periodInfo = { label: monthStr };
+      } else if (filterPeriod === "custom" && filterStartDate && filterEndDate) {
+        periodInfo = { 
+          label: "Período Customizado", 
+          startDate: filterStartDate, 
+          endDate: filterEndDate 
+        };
+      } else if (filterPeriod === "all") {
+        periodInfo = { label: "Todos os Períodos" };
+      }
+      
+      // Adicionar nome do vendedor se houver filtro
+      if (filterSeller !== "all") {
+        const selectedSeller = uniqueSellers.find(s => s.id === filterSeller);
+        if (selectedSeller && periodInfo) {
+          periodInfo.sellerName = selectedSeller.name;
+        }
+      }
+      
+      exportCommissionsToPDF(filteredCommissions, filename, periodInfo);
+      toast.success("PDF gerado", `${filteredCommissions.length} comissões exportadas com sucesso`);
     } catch (error: any) {
       toast.error("Erro ao exportar", error.message);
     }
@@ -183,7 +226,103 @@ export default function CommissionsPage() {
     });
   };
 
-  const totalCommissions = commissions.reduce((sum, c) => sum + c.commission_value, 0);
+  // Filtrar comissões
+  const filteredCommissions = commissions.filter((commission) => {
+    const sale = Array.isArray(commission.sale) ? commission.sale[0] : commission.sale;
+    const seller = Array.isArray(commission.seller) ? commission.seller[0] : commission.seller;
+    
+    // Filtro por vendedor
+    if (filterSeller !== "all" && commission.seller_id !== filterSeller) {
+      return false;
+    }
+    
+    // Filtro por período (usando sale_date da venda)
+    if (filterPeriod === "month") {
+      const saleDate = sale?.sale_date || sale?.created_at;
+      if (saleDate) {
+        const saleDateObj = new Date(saleDate);
+        const saleMonth = saleDateObj.toISOString().slice(0, 7);
+        if (saleMonth !== filterMonth) {
+          return false;
+        }
+      }
+    } else if (filterPeriod === "thisMonth") {
+      const saleDate = sale?.sale_date || sale?.created_at;
+      if (saleDate) {
+        const saleDateObj = new Date(saleDate);
+        const saleMonth = saleDateObj.toISOString().slice(0, 7);
+        const currentMonth = new Date().toISOString().slice(0, 7);
+        if (saleMonth !== currentMonth) {
+          return false;
+        }
+      }
+    } else if (filterPeriod === "lastMonth") {
+      const saleDate = sale?.sale_date || sale?.created_at;
+      if (saleDate) {
+        const saleDateObj = new Date(saleDate);
+        const lastMonth = new Date();
+        lastMonth.setMonth(lastMonth.getMonth() - 1);
+        const lastMonthStr = lastMonth.toISOString().slice(0, 7);
+        const saleMonth = saleDateObj.toISOString().slice(0, 7);
+        if (saleMonth !== lastMonthStr) {
+          return false;
+        }
+      }
+    } else if (filterPeriod === "custom") {
+      // Filtro por período customizado (entre datas)
+      if (filterStartDate && filterEndDate) {
+        const saleDate = sale?.sale_date || sale?.created_at;
+        if (saleDate) {
+          const saleDateObj = new Date(saleDate);
+          const startDate = new Date(filterStartDate + "T00:00:00");
+          const endDate = new Date(filterEndDate + "T23:59:59");
+          
+          if (saleDateObj < startDate || saleDateObj > endDate) {
+            return false;
+          }
+        }
+      }
+    }
+    
+    return true;
+  });
+
+  const totalCommissions = filteredCommissions.reduce((sum, c) => sum + c.commission_value, 0);
+  
+  // Agrupar comissões por vendedor
+  const commissionsBySeller = filteredCommissions.reduce((acc, commission) => {
+    const sellerId = commission.seller_id;
+    const seller = Array.isArray(commission.seller) ? commission.seller[0] : commission.seller;
+    const sale = Array.isArray(commission.sale) ? commission.sale[0] : commission.sale;
+    
+    if (!acc[sellerId]) {
+      acc[sellerId] = {
+        seller_id: sellerId,
+        seller_name: seller?.full_name || "N/A",
+        total_commission: 0,
+        total_sales_value: 0,
+        sales_count: 0,
+      };
+    }
+    
+    acc[sellerId].total_commission += commission.commission_value;
+    acc[sellerId].total_sales_value += sale?.sale_value || 0;
+    acc[sellerId].sales_count += 1;
+    
+    return acc;
+  }, {} as Record<string, { seller_id: string; seller_name: string; total_commission: number; total_sales_value: number; sales_count: number }>);
+  
+  const sellerStats = Object.values(commissionsBySeller).sort((a, b) => b.total_commission - a.total_commission);
+  
+  // Obter lista única de vendedores
+  const uniqueSellers = Array.from(
+    new Map(
+      commissions.map((c) => {
+        const seller = Array.isArray(c.seller) ? c.seller[0] : c.seller;
+        return [c.seller_id, { id: c.seller_id, name: seller?.full_name || "N/A" }];
+      })
+    ).values()
+  );
 
   if (isLoading) {
     return (
@@ -229,40 +368,165 @@ export default function CommissionsPage() {
               <>
                 <button
                   onClick={handleExport}
-                  disabled={commissions.length === 0}
-                  className="flex items-center gap-2 px-4 py-2 bg-[#2ECC71] text-white rounded-lg font-medium hover:bg-[#2ECC71]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={filteredCommissions.length === 0}
+                  className="flex items-center gap-2 px-4 py-2 bg-[#FB3640] text-white rounded-lg font-medium hover:bg-[#FB3640]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Download className="w-5 h-5" />
-                  Exportar CSV
+                  Exportar PDF
                 </button>
-                {userRole === "ADMIN" && (
-                  <>
-                    <button
-                      onClick={handleCalculateCommissions}
-                      disabled={isSubmitting}
-                      className="flex items-center gap-2 px-4 py-2 bg-[#3FA7FF] text-white rounded-lg font-medium hover:bg-[#3FA7FF]/90 transition-colors disabled:opacity-50"
-                    >
-                      {isSubmitting ? (
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                      ) : (
-                        <Calculator className="w-5 h-5" />
-                      )}
-                      Calcular Automático
-                    </button>
-                    <button
-                      onClick={() => setShowForm(true)}
-                      className="flex items-center gap-2 px-4 py-2 bg-[#FB3640] text-white rounded-lg font-medium hover:bg-[#FB3640]/90 transition-colors"
-                    >
-                      <Plus className="w-5 h-5" />
-                      Nova Comissão
-                    </button>
-                  </>
-                )}
               </>
             )}
           </div>
         )}
       </div>
+
+      {/* FILTROS */}
+      {!showForm && (
+        <div className="bg-[#0E1F18] rounded-lg border border-[#19352D] p-4">
+          <div className="flex items-center gap-2 mb-4">
+            <Filter className="w-4 h-4 text-[#FB3640]" />
+            <h3 className="text-sm font-semibold text-[#DADADA]">Filtros</h3>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            {/* Filtro de Visualização */}
+            <div>
+              <label className="block text-xs font-medium text-[#A8B0AD] mb-2">
+                <TrendingUp className="w-3 h-3 inline mr-1" />
+                Visualização
+              </label>
+              <select
+                value={viewMode}
+                onChange={(e) => setViewMode(e.target.value as "by_sale" | "by_seller")}
+                className="w-full px-3 py-2 bg-[#071A13] border border-[#19352D] rounded-lg text-[#DADADA] text-sm focus:outline-none focus:border-[#FB3640] transition-colors"
+              >
+                <option value="by_sale">Por Venda</option>
+                <option value="by_seller">Por Vendedor</option>
+              </select>
+            </div>
+
+            {/* Filtro por Vendedor - Oculto para vendedores (já veem apenas suas comissões) */}
+            {userRole !== "VENDEDOR" && (
+              <div>
+                <label className="block text-xs font-medium text-[#A8B0AD] mb-2">
+                  <User className="w-3 h-3 inline mr-1" />
+                  Vendedor
+                </label>
+                <select
+                  value={filterSeller}
+                  onChange={(e) => setFilterSeller(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#071A13] border border-[#19352D] rounded-lg text-[#DADADA] text-sm focus:outline-none focus:border-[#FB3640] transition-colors"
+                >
+                  <option value="all">Todos os vendedores</option>
+                  {uniqueSellers.map((seller) => (
+                    <option key={seller.id} value={seller.id}>
+                      {seller.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Filtro por Período */}
+            <div>
+              <label className="block text-xs font-medium text-[#A8B0AD] mb-2">
+                <Calendar className="w-3 h-3 inline mr-1" />
+                Período
+              </label>
+              <select
+                value={filterPeriod}
+                onChange={(e) => setFilterPeriod(e.target.value)}
+                className="w-full px-3 py-2 bg-[#071A13] border border-[#19352D] rounded-lg text-[#DADADA] text-sm focus:outline-none focus:border-[#FB3640] transition-colors"
+              >
+                <option value="all">Todos os períodos</option>
+                <option value="thisMonth">Mês atual</option>
+                <option value="lastMonth">Mês passado</option>
+                <option value="month">Mês específico</option>
+                <option value="custom">Período customizado</option>
+              </select>
+            </div>
+
+            {/* Seletor de Mês (quando período = month) */}
+            {filterPeriod === "month" && (
+              <div>
+                <label className="block text-xs font-medium text-[#A8B0AD] mb-2">
+                  Selecionar Mês
+                </label>
+                <input
+                  type="month"
+                  value={filterMonth}
+                  onChange={(e) => setFilterMonth(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#071A13] border border-[#19352D] rounded-lg text-[#DADADA] text-sm focus:outline-none focus:border-[#FB3640] transition-colors"
+                />
+              </div>
+            )}
+
+            {/* Seletor de Período Customizado (quando período = custom) */}
+            {filterPeriod === "custom" && (
+              <>
+                <div>
+                  <label className="block text-xs font-medium text-[#A8B0AD] mb-2">
+                    Data Inicial
+                  </label>
+                  <input
+                    type="date"
+                    value={filterStartDate}
+                    onChange={(e) => setFilterStartDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#071A13] border border-[#19352D] rounded-lg text-[#DADADA] text-sm focus:outline-none focus:border-[#FB3640] transition-colors"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#A8B0AD] mb-2">
+                    Data Final
+                  </label>
+                  <input
+                    type="date"
+                    value={filterEndDate}
+                    onChange={(e) => setFilterEndDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#071A13] border border-[#19352D] rounded-lg text-[#DADADA] text-sm focus:outline-none focus:border-[#FB3640] transition-colors"
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Botão Limpar Filtros */}
+            {(filterSeller !== "all" || filterPeriod !== "thisMonth") && (
+              <div className="flex items-end">
+                <button
+                  onClick={() => {
+                    setFilterSeller("all");
+                    setFilterPeriod("thisMonth");
+                    setFilterStartDate("");
+                    setFilterEndDate("");
+                  }}
+                  className="w-full px-3 py-2 bg-[#19352D] text-[#DADADA] rounded-lg text-sm font-medium hover:bg-[#19352D]/70 transition-colors flex items-center justify-center gap-2"
+                >
+                  <X className="w-4 h-4" />
+                  Limpar Filtros
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Indicador de Filtros Ativos */}
+          {(filterSeller !== "all" || filterPeriod !== "thisMonth") && (
+            <div className="mt-3 pt-3 border-t border-[#19352D]">
+              <p className="text-xs text-[#A8B0AD]">
+                Mostrando <span className="text-[#FB3640] font-semibold">{filteredCommissions.length}</span> de {commissions.length} comissões
+              </p>
+            </div>
+          )}
+          
+          {/* Indicador de Filtro Padrão */}
+          {filterSeller === "all" && filterPeriod === "thisMonth" && (
+            <div className="mt-3 pt-3 border-t border-[#19352D]">
+              <p className="text-xs text-[#A8B0AD]">
+                📅 Exibindo comissões do <span className="text-[#2ECC71] font-semibold">mês atual</span>
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* RESUMO */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -285,7 +549,7 @@ export default function CommissionsPage() {
             </div>
             <p className="text-xs font-medium text-[#A8B0AD] uppercase">Comissões Cadastradas</p>
           </div>
-          <p className="text-2xl font-bold text-[#3FA7FF]">{commissions.length}</p>
+          <p className="text-2xl font-bold text-[#3FA7FF]">{filteredCommissions.length}</p>
         </div>
 
         <div className="bg-[#0E1F18] rounded-lg border border-[#19352D] p-6">
@@ -296,8 +560,8 @@ export default function CommissionsPage() {
             <p className="text-xs font-medium text-[#A8B0AD] uppercase">Ticket Médio</p>
           </div>
           <p className="text-2xl font-bold text-[#F5A524]">
-            {commissions.length > 0
-              ? (totalCommissions / commissions.length).toLocaleString("pt-BR", {
+            {filteredCommissions.length > 0
+              ? (totalCommissions / filteredCommissions.length).toLocaleString("pt-BR", {
                   style: "currency",
                   currency: "BRL",
                 })
@@ -332,7 +596,7 @@ export default function CommissionsPage() {
                     .map((sale) => (
                       <option key={sale.id} value={sale.id}>
                         {sale.client_name || sale.title} - R${" "}
-                        {(sale.final_value || sale.sale_value || 0).toLocaleString("pt-BR")}
+                        {(sale.sale_value || 0).toLocaleString("pt-BR")}
                       </option>
                     ))}
                 </select>
@@ -399,8 +663,8 @@ export default function CommissionsPage() {
         </div>
       )}
 
-      {/* TABELA */}
-      {!showForm && (
+      {/* VISUALIZAÇÃO POR VENDA */}
+      {!showForm && viewMode === "by_sale" && (
         <div className="bg-[#0E1F18] rounded-lg border border-[#19352D] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -427,15 +691,19 @@ export default function CommissionsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#19352D]">
-                {commissions.length === 0 ? (
+                {filteredCommissions.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-12 text-center">
                       <DollarSign className="w-12 h-12 text-[#A8B0AD] opacity-50 mx-auto mb-3" />
-                      <p className="text-sm text-[#A8B0AD]">Nenhuma comissão cadastrada</p>
+                      <p className="text-sm text-[#A8B0AD]">
+                        {commissions.length === 0 
+                          ? "Nenhuma comissão cadastrada" 
+                          : "Nenhuma comissão encontrada com os filtros aplicados"}
+                      </p>
                     </td>
                   </tr>
                 ) : (
-                  commissions.map((commission) => {
+                  filteredCommissions.map((commission) => {
                     const sale = Array.isArray(commission.sale)
                       ? commission.sale[0]
                       : commission.sale;
@@ -450,7 +718,9 @@ export default function CommissionsPage() {
                             {sale?.client_name || sale?.title || "N/A"}
                           </p>
                           <p className="text-xs text-[#A8B0AD]">
-                            {new Date(sale?.created_at || "").toLocaleDateString("pt-BR")}
+                            {sale?.sale_date 
+                              ? new Date(sale.sale_date + "T00:00:00").toLocaleDateString("pt-BR")
+                              : new Date(sale?.created_at || "").toLocaleDateString("pt-BR")}
                           </p>
                         </td>
                         <td className="px-4 py-3">
@@ -458,7 +728,7 @@ export default function CommissionsPage() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <p className="text-sm font-semibold text-[#DADADA]">
-                            {(sale?.final_value || sale?.sale_value || 0).toLocaleString("pt-BR", {
+                            {(sale?.sale_value || 0).toLocaleString("pt-BR", {
                               style: "currency",
                               currency: "BRL",
                             })}
@@ -466,7 +736,7 @@ export default function CommissionsPage() {
                         </td>
                         <td className="px-4 py-3 text-center">
                           <span className="px-2 py-1 bg-[#3FA7FF]/10 text-[#3FA7FF] text-xs font-medium rounded">
-                            {commission.commission_percentage.toFixed(2)}%
+                            {(commission.commission_percentage || 0).toFixed(1)}%
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -504,6 +774,78 @@ export default function CommissionsPage() {
                       </tr>
                     );
                   })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* VISUALIZAÇÃO POR VENDEDOR */}
+      {!showForm && viewMode === "by_seller" && (
+        <div className="bg-[#0E1F18] rounded-lg border border-[#19352D] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-[#071A13] border-b border-[#19352D]">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-[#A8B0AD] uppercase">
+                    Vendedor
+                  </th>
+                  <th className="px-4 py-3 text-center text-xs font-semibold text-[#A8B0AD] uppercase">
+                    Qtd. Vendas
+                  </th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-[#A8B0AD] uppercase">
+                    Total Vendido
+                  </th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-[#A8B0AD] uppercase">
+                    Total Comissões
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#19352D]">
+                {sellerStats.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-12 text-center">
+                      <User className="w-12 h-12 text-[#A8B0AD] opacity-50 mx-auto mb-3" />
+                      <p className="text-sm text-[#A8B0AD]">
+                        Nenhum vendedor com comissões no período selecionado
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
+                  sellerStats.map((seller) => (
+                    <tr key={seller.seller_id} className="hover:bg-[#071A13] transition-colors">
+                      <td className="px-4 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full bg-[#FB3640]/20 flex items-center justify-center">
+                            <User className="w-5 h-5 text-[#FB3640]" />
+                          </div>
+                          <p className="text-sm font-semibold text-[#DADADA]">{seller.seller_name}</p>
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 text-center">
+                        <span className="px-3 py-1 bg-[#3FA7FF]/10 text-[#3FA7FF] text-sm font-semibold rounded-full">
+                          {seller.sales_count}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-right">
+                        <p className="text-sm font-semibold text-[#DADADA]">
+                          {seller.total_sales_value.toLocaleString("pt-BR", {
+                            style: "currency",
+                            currency: "BRL",
+                          })}
+                        </p>
+                      </td>
+                      <td className="px-4 py-4 text-right">
+                        <p className="text-base font-bold text-[#2ECC71]">
+                          {seller.total_commission.toLocaleString("pt-BR", {
+                            style: "currency",
+                            currency: "BRL",
+                          })}
+                        </p>
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>

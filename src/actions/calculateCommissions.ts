@@ -35,7 +35,7 @@ export async function calculateCommissionsAction() {
       return { data: null, error: "Acesso negado. Apenas ADMIN pode calcular comissões." };
     }
 
-    // Buscar vendas sem comissão
+    // Buscar vendas sem comissão (apenas vendas CONCLUIDO geram comissão)
     const { data: salesWithoutCommission, error: salesError } = await adminSupabase
       .from("sales")
       .select(`
@@ -52,7 +52,7 @@ export async function calculateCommissionsAction() {
       `)
       .eq("company_id", profile.company_id)
       .is("deleted_at", null)
-      .neq("status", "CANCELADO");
+      .eq("status", "CONCLUIDO");
 
     if (salesError) {
       console.error("[calculateCommissionsAction] Erro ao buscar vendas:", salesError);
@@ -83,7 +83,7 @@ export async function calculateCommissionsAction() {
     const commissionsToCreate = salesToProcess.map(sale => {
       const seller = Array.isArray(sale.seller) ? sale.seller[0] : sale.seller;
       const commissionRate = seller?.commission_rate || 0;
-      const saleValue = sale.final_value || sale.sale_value;
+      const saleValue = sale.sale_value || 0;
       const commissionValue = (saleValue * commissionRate) / 100;
 
       return {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, DollarSign, User, MapPin, Calendar, Shield, Phone, FileText } from "lucide-react";
+import { Plus, DollarSign, User, MapPin, Calendar, Shield, Phone, FileText, Users, TrendingUp, Loader2 } from "lucide-react";
+import { useToast } from "@/components/providers/ToastProvider";
 import type { Sale } from "@/types";
 
 type QuickSaleCardProps = {
@@ -9,9 +10,11 @@ type QuickSaleCardProps = {
   onAddSale: (sale: Partial<Sale>) => Promise<void>;
   selectedDate: string;
   currentUserId: string;
+  userRole?: string;
 };
 
-export default function QuickSaleCard({ sellers, onAddSale, selectedDate, currentUserId }: QuickSaleCardProps) {
+export default function QuickSaleCard({ sellers, onAddSale, selectedDate, currentUserId, userRole }: QuickSaleCardProps) {
+  const toast = useToast();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
@@ -25,11 +28,15 @@ export default function QuickSaleCard({ sellers, onAddSale, selectedDate, curren
     sale_date: selectedDate,
     move_date: "",
     observations: "",
+    sale_source: "",
+    custom_source: "",
+    is_budget: true,
   });
+  const [dateToDefine, setDateToDefine] = useState(false);
 
   const handleSubmit = async () => {
     if (!formData.seller_id || !formData.client_name || !formData.sale_value) {
-      alert("Preencha pelo menos: Vendedor, Cliente e Valor da Venda");
+      toast.error("Campos obrigatórios", "Preencha pelo menos: Vendedor, Cliente e Valor da Venda");
       return;
     }
 
@@ -44,10 +51,10 @@ export default function QuickSaleCard({ sellers, onAddSale, selectedDate, curren
       destination_city: formData.destination_city || undefined,
       client_phone: formData.client_phone || undefined,
       sale_date: formData.sale_date || undefined,
-      move_date: formData.move_date || undefined,
+      move_date: dateToDefine ? undefined : (formData.move_date || undefined),
       observations: formData.observations || undefined,
       title: `Venda - ${formData.client_name}`,
-      status: "PENDENTE_OPERACAO",
+      status: formData.is_budget ? "ORCAMENTO" : "APROVADO",
     };
 
     await onAddSale(saleData);
@@ -63,7 +70,11 @@ export default function QuickSaleCard({ sellers, onAddSale, selectedDate, curren
       sale_date: selectedDate,
       move_date: "",
       observations: "",
+      sale_source: "",
+      custom_source: "",
+      is_budget: true,
     });
+    setDateToDefine(false);
 
     setIsExpanded(false);
     setIsSubmitting(false);
@@ -73,15 +84,15 @@ export default function QuickSaleCard({ sellers, onAddSale, selectedDate, curren
     return (
       <button
         onClick={() => setIsExpanded(true)}
-        className="w-full bg-gradient-to-br from-[#FB3640] to-[#FB3640]/80 hover:from-[#FB3640]/90 hover:to-[#FB3640]/70 rounded-xl p-4 transition-all duration-300 shadow-lg hover:shadow-2xl group"
+        className="w-full bg-gradient-to-br from-[#0E1F18] to-[#071A13] border-2 border-[#FB3640]/30 hover:border-[#FB3640] rounded-xl p-3 transition-all duration-300 hover:shadow-lg hover:shadow-[#FB3640]/20 group"
       >
-        <div className="flex items-center justify-center gap-2">
-          <div className="p-2 bg-white/20 rounded-full group-hover:scale-110 transition-transform">
-            <Plus className="w-5 h-5 text-white" />
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-[#FB3640]/10 border border-[#FB3640]/30 rounded-lg group-hover:bg-[#FB3640]/20 group-hover:scale-105 transition-all">
+            <Plus className="w-4 h-4 text-[#FB3640]" />
           </div>
-          <div className="text-left">
-            <h3 className="text-lg font-bold text-white">Registrar Nova Venda</h3>
-            <p className="text-xs text-white/80 mt-0.5">Clique para adicionar uma venda rápida</p>
+          <div className="flex-1 text-left">
+            <h3 className="text-sm font-bold text-[#DADADA] group-hover:text-white transition-colors">Nova Venda</h3>
+            <p className="text-xs text-[#A8B0AD] group-hover:text-[#DADADA] transition-colors">Registrar venda rápida</p>
           </div>
         </div>
       </button>
@@ -107,11 +118,20 @@ export default function QuickSaleCard({ sellers, onAddSale, selectedDate, curren
           <label className="flex items-center gap-2 text-xs font-semibold text-[#A8B0AD] uppercase mb-2">
             <User className="w-4 h-4" />
             Vendedor *
+            {userRole === "VENDEDOR" && (
+              <span className="text-[10px] font-normal text-[#A8B0AD] normal-case">(Você)</span>
+            )}
           </label>
           <select
             value={formData.seller_id}
             onChange={(e) => setFormData({ ...formData, seller_id: e.target.value })}
-            className="w-full px-3 py-2 bg-[#071A13] border-2 border-[#19352D] rounded-lg text-[#DADADA] focus:outline-none focus:border-[#FB3640] transition-colors text-sm"
+            disabled={userRole === "VENDEDOR"}
+            className={`w-full px-3 py-2 bg-[#071A13] border-2 border-[#19352D] rounded-lg text-[#DADADA] focus:outline-none transition-colors text-sm ${
+              userRole === "VENDEDOR"
+                ? "opacity-60 cursor-not-allowed"
+                : "focus:border-[#FB3640]"
+            }`}
+            title={userRole === "VENDEDOR" ? "Vendedores não podem alterar o vendedor da venda" : "Selecione o vendedor"}
           >
             <option value="">Selecione o vendedor...</option>
             {sellers.map((seller) => (
@@ -218,6 +238,58 @@ export default function QuickSaleCard({ sellers, onAddSale, selectedDate, curren
           />
         </div>
 
+        <div className="md:col-span-2">
+          <label className="flex items-center gap-2 text-xs font-semibold text-[#A8B0AD] uppercase mb-2">
+            <TrendingUp className="w-4 h-4" />
+            Fonte da Venda
+          </label>
+          <select
+            value={formData.sale_source}
+            onChange={(e) => {
+              setFormData({ ...formData, sale_source: e.target.value, custom_source: "" });
+            }}
+            className="w-full px-3 py-2 bg-[#071A13] border-2 border-[#19352D] rounded-lg text-[#DADADA] focus:outline-none focus:border-[#FB3640] transition-colors text-sm"
+          >
+            <option value="">Selecione a fonte...</option>
+            <option value="Lead">Lead</option>
+            <option value="Instagram">Instagram</option>
+            <option value="Facebook">Facebook</option>
+            <option value="Google">Google</option>
+            <option value="Indicação">Indicação</option>
+            <option value="Cliente Recorrente">Já é Cliente</option>
+            <option value="WhatsApp">WhatsApp</option>
+            <option value="Site">Site</option>
+            <option value="Telefone">Telefone</option>
+            <option value="Email">Email</option>
+            <option value="Outros">Outros</option>
+          </select>
+          {formData.sale_source === "Outros" && (
+            <input
+              type="text"
+              value={formData.custom_source}
+              onChange={(e) => setFormData({ ...formData, custom_source: e.target.value })}
+              placeholder="Especifique a fonte..."
+              maxLength={100}
+              className="w-full px-3 py-2 bg-[#071A13] border-2 border-[#19352D] rounded-lg text-[#DADADA] placeholder:text-[#A8B0AD] focus:outline-none focus:border-[#FB3640] transition-colors text-sm mt-2"
+            />
+          )}
+        </div>
+
+        {/* Orçamento ou Aprovado */}
+        <div className="md:col-span-2">
+          <label className="flex items-center gap-2 mb-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={formData.is_budget}
+              onChange={(e) => setFormData({ ...formData, is_budget: e.target.checked })}
+              className="w-4 h-4 rounded border-2 border-[#19352D] bg-[#071A13] text-[#FB3640] focus:ring-2 focus:ring-[#FB3640] focus:ring-offset-0 cursor-pointer"
+            />
+            <FileText className="w-4 h-4 text-[#A8B0AD]" />
+            <span className="text-xs font-semibold text-[#A8B0AD] uppercase">É orçamento?</span>
+          </label>
+          <p className="text-[10px] text-[#A8B0AD]">Desmarque para lançar direto como venda aprovada.</p>
+        </div>
+
         <div>
           <label className="flex items-center gap-2 text-xs font-semibold text-[#A8B0AD] uppercase mb-2">
             <Calendar className="w-4 h-4" />
@@ -240,8 +312,23 @@ export default function QuickSaleCard({ sellers, onAddSale, selectedDate, curren
             type="date"
             value={formData.move_date}
             onChange={(e) => setFormData({ ...formData, move_date: e.target.value })}
-            className="w-full px-3 py-2 bg-[#071A13] border-2 border-[#19352D] rounded-lg text-[#DADADA] focus:outline-none focus:border-[#FB3640] transition-colors text-sm"
+            disabled={dateToDefine}
+            className="w-full px-3 py-2 bg-[#071A13] border-2 border-[#19352D] rounded-lg text-[#DADADA] focus:outline-none focus:border-[#FB3640] transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
           />
+          <label className="flex items-center gap-2 mt-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={dateToDefine}
+              onChange={(e) => {
+                setDateToDefine(e.target.checked);
+                if (e.target.checked) {
+                  setFormData({ ...formData, move_date: "" });
+                }
+              }}
+              className="w-4 h-4 rounded border-2 border-[#19352D] bg-[#071A13] text-[#FB3640] focus:ring-2 focus:ring-[#FB3640] focus:ring-offset-0 cursor-pointer"
+            />
+            <span className="text-xs text-[#A8B0AD]">Data a definir (não aparecerá em operações)</span>
+          </label>
         </div>
 
         <div className="md:col-span-2">

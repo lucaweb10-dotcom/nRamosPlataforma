@@ -49,17 +49,17 @@ export default function LoginPage() {
 
       <div className="relative mx-auto grid min-h-screen w-full max-w-6xl items-center gap-4 px-2 py-4 lg:grid-cols-[1.1fr_0.9fr] lg:px-4">
         <section className="hidden space-y-4 lg:block">
-          <div className="inline-flex rounded-full border border-border-card bg-surface-soft px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-text-secondary">
-            Plataforma NRamos
+          <div className="inline-flex rounded-full border border-[#19352D] bg-[#0E1F18]/60 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#A8B0AD]">
+            Plataforma nRamos
           </div>
 
-          <div className="space-y-2">
-            <h1 className="max-w-xl text-4xl font-bold leading-tight text-text-primary">
-              Acesso de Colaborador
-              <span className="block text-brand-primary">Operacao sem ruido visual</span>
+          <div className="space-y-3">
+            <h1 className="max-w-xl text-5xl font-bold leading-tight text-[#DADADA]">
+              Bem-vindo ao
+              <span className="block text-[#FB3640]">nRamos</span>
             </h1>
-            <p className="max-w-lg text-sm text-text-secondary">
-              Entre com seu e-mail corporativo para acessar sua area de trabalho.
+            <p className="max-w-lg text-base text-[#A8B0AD]">
+              Sistema de gestão para mudanças e guarda móveis.
             </p>
           </div>
         </section>
@@ -67,23 +67,10 @@ export default function LoginPage() {
         <section className="relative">
           <div className="absolute -inset-1 rounded-xl bg-[conic-gradient(from_210deg_at_50%_50%,var(--color-brand-primary),var(--color-status-info),var(--color-brand-secondary),var(--color-brand-primary))] opacity-35 blur-xl" />
 
-          <Card className="relative rounded-xl bg-surface-card p-3">
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold">Entrar</h2>
-                <p className="text-sm text-text-secondary">Acesso para colaboradores</p>
-              </div>
-
-              <div className="rounded-full border border-border-card bg-surface-soft px-2 py-0.5 text-xs text-text-secondary">
-                /login
-              </div>
-            </div>
-
-            <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg border border-border-card bg-bg-secondary p-1 text-xs">
-              <span className="rounded-md bg-surface-hover px-2 py-0.5 text-center font-semibold text-text-primary">Colaborador</span>
-              <Link className="rounded-md px-2 py-0.5 text-center text-text-secondary transition-colors hover:text-text-primary" href="/register">
-                Empresa
-              </Link>
+          <Card className="relative rounded-xl bg-[#0E1F18]/80 backdrop-blur-xl border-2 border-[#19352D] p-6">
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold text-[#DADADA]">Acesso ao Sistema</h2>
+              <p className="text-sm text-[#A8B0AD] mt-1">Entre com suas credenciais</p>
             </div>
 
             <form className="space-y-2" onSubmit={handleSubmit}>
@@ -124,12 +111,6 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <p className="mt-3 text-center text-sm text-text-secondary">
-              Novo na plataforma?{" "}
-              <Link className="font-semibold text-brand-primary transition-colors hover:text-brand-hover" href="/register">
-                Criar conta da empresa
-              </Link>
-            </p>
           </Card>
         </section>
       </div>

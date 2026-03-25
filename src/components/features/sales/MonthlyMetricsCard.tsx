@@ -41,9 +41,14 @@ export default function MonthlyMetricsCard({}: MonthlyMetricsCardProps) {
     const dateToUse = sale.sale_date || sale.created_at;
     if (!dateToUse) return false;
     const saleMonth = dateToUse.split("T")[0].slice(0, 7);
-    return saleMonth === cardMonth && sale.status !== "CANCELADO";
+    // Excluir orçamentos e cancelados - somar apenas vendas confirmadas
+    return saleMonth === cardMonth && sale.status !== "CANCELADO" && sale.status !== "ORCAMENTO";
   });
-  const monthlyTotal = monthlySales.reduce((sum, sale) => sum + (sale.sale_value || 0), 0);
+  const monthlyTotal = monthlySales.reduce((sum, sale) => {
+    const saleValue = sale.sale_value || 0;
+    const insuranceValue = sale.insurance_value || 0;
+    return sum + saleValue + insuranceValue;
+  }, 0);
   const salesCount = monthlySales.length;
   const averageTicket = salesCount > 0 ? monthlyTotal / salesCount : 0;
 
@@ -56,21 +61,33 @@ export default function MonthlyMetricsCard({}: MonthlyMetricsCardProps) {
     }).format(value);
   };
 
-  const formatMonthHeader = (monthStr: string) => {
+  const formatMonthName = (monthStr: string) => {
     const date = new Date(monthStr + "-01T00:00:00");
-    return date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+    return date.toLocaleDateString("pt-BR", { month: "long" });
+  };
+
+  const getYear = (monthStr: string) => {
+    const date = new Date(monthStr + "-01T00:00:00");
+    return date.getFullYear();
   };
 
   const topSellers = monthlySales.reduce((acc, sale) => {
-    const sellerProfile = Array.isArray(sale.profiles) ? sale.profiles[0] : sale.profiles;
     const sellerId = sale.seller_id;
-    const sellerName = sellerProfile?.full_name || "N/A";
-    
-    if (!acc[sellerId]) {
-      acc[sellerId] = { name: sellerName, total: 0, count: 0 };
+    // Incluir qualquer vendedor com seller_id, independente do cargo
+    if (sellerId && !acc[sellerId]) {
+      const profile = Array.isArray(sale.profiles) ? sale.profiles[0] : sale.profiles;
+      acc[sellerId] = {
+        name: profile?.full_name || "Vendedor",
+        total: 0,
+        count: 0,
+      };
     }
-    acc[sellerId].total += sale.sale_value || 0;
-    acc[sellerId].count += 1;
+    if (sellerId) {
+      const saleValue = sale.sale_value || 0;
+      // Apenas valor da venda, sem seguros
+      acc[sellerId].total += saleValue;
+      acc[sellerId].count += 1;
+    }
     return acc;
   }, {} as Record<string, { name: string; total: number; count: number }>);
 
@@ -80,54 +97,68 @@ export default function MonthlyMetricsCard({}: MonthlyMetricsCardProps) {
 
   return (
     <div className="space-y-3">
-      <div className="bg-gradient-to-br from-[#F5A524] via-[#F5A524] to-[#F5A524]/80 rounded-xl p-4 shadow-2xl">
-        <div className="flex items-center justify-center mb-3">
-          <div className="flex items-center gap-2">
+      <div className="bg-gradient-to-br from-[#F5A524] via-[#F5A524] to-[#F5A524]/80 rounded-xl p-4 shadow-2xl overflow-hidden">
+        <div className="flex flex-col items-center mb-3">
+          {/* Ano acima do mês */}
+          <div className="mb-1">
+            <span className="text-xs sm:text-sm font-bold text-[#000F08]/60">
+              {getYear(cardMonth)}
+            </span>
+          </div>
+
+          {/* Navegação do mês */}
+          <div className="flex items-center gap-1 sm:gap-2 w-full max-w-full px-1">
             <button
               onClick={() => changeCardMonth(-1)}
-              className="p-1.5 hover:bg-black/10 rounded-lg transition-colors"
+              className="p-1 sm:p-1.5 hover:bg-black/10 rounded-lg transition-colors flex-shrink-0"
+              aria-label="Mês anterior"
             >
-              <ChevronLeft className="w-4 h-4 text-[#000F08]" />
+              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#000F08]" />
             </button>
-            <div className="flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-[#000F08]" />
+            <div className="flex items-center gap-1 sm:gap-1.5 flex-1 justify-center min-w-0">
+              <span className="text-xs sm:text-sm md:text-base font-bold text-[#000F08] uppercase">
+                {formatMonthName(cardMonth)}
+              </span>
+              {/* Input oculto para manter funcionalidade de seleção */}
               <input
                 type="month"
                 value={cardMonth}
                 onChange={(e) => handleCardMonthSelect(e.target.value)}
-                className="text-sm font-bold text-[#000F08] uppercase bg-transparent border-none focus:outline-none cursor-pointer hover:bg-black/10 rounded px-2 py-1"
+                className="absolute opacity-0 pointer-events-none"
+                aria-hidden="true"
               />
             </div>
             <button
               onClick={() => changeCardMonth(1)}
-              className="p-1.5 hover:bg-black/10 rounded-lg transition-colors"
+              className="p-1 sm:p-1.5 hover:bg-black/10 rounded-lg transition-colors flex-shrink-0"
+              aria-label="Próximo mês"
             >
-              <ChevronRight className="w-4 h-4 text-[#000F08]" />
+              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#000F08]" />
             </button>
           </div>
         </div>
 
         <div className="mb-2 text-center">
-          <p className="text-xs font-semibold text-[#000F08]/70 uppercase tracking-wide">
+          <p className="text-[10px] sm:text-xs font-semibold text-[#000F08]/70 uppercase tracking-wide">
             Acumulado do Mês
           </p>
-          <p className="text-3xl font-black text-[#000F08] mt-0.5">
+          <p className="text-2xl sm:text-3xl font-black text-[#000F08] mt-0.5">
             {formatCurrency(monthlyTotal)}
           </p>
         </div>
 
-        <div className="flex items-center justify-center gap-3 mt-3 pt-3 border-t border-[#000F08]/20">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3 mt-3 pt-3 border-t border-[#000F08]/20">
           <div className="flex items-center gap-2">
             <Target className="w-4 h-4 text-[#000F08]/70" />
-            <span className="text-sm font-semibold text-[#000F08]">
+            <span className="text-xs sm:text-sm font-semibold text-[#000F08]">
               {salesCount} vendas
             </span>
           </div>
-          <div className="w-px h-4 bg-[#000F08]/20" />
+          <div className="hidden sm:block w-px h-4 bg-[#000F08]/20" />
           <div className="flex items-center gap-2">
             <Award className="w-4 h-4 text-[#000F08]/70" />
-            <span className="text-sm font-semibold text-[#000F08]">
-              Ticket médio: {formatCurrency(averageTicket)}
+            <span className="text-xs sm:text-sm font-semibold text-[#000F08]">
+              Ticket: {formatCurrency(averageTicket)}
             </span>
           </div>
         </div>
@@ -137,7 +168,10 @@ export default function MonthlyMetricsCard({}: MonthlyMetricsCardProps) {
         <div className="bg-gradient-to-br from-[#0E1F18] to-[#071A13] rounded-xl border-2 border-[#19352D] p-4">
           <div className="flex items-center gap-2 mb-3">
             <Award className="w-4 h-4 text-[#FB3640]" />
-            <h3 className="text-base font-bold text-[#DADADA]">Top Vendedores</h3>
+            <div className="flex-1">
+              <h3 className="text-base font-bold text-[#DADADA]">Top Vendedores</h3>
+              <p className="text-[10px] text-[#A8B0AD]">Apenas valor de vendas</p>
+            </div>
           </div>
           <div className="space-y-2">
             {topSellersArray.map((seller, index) => (
@@ -145,9 +179,9 @@ export default function MonthlyMetricsCard({}: MonthlyMetricsCardProps) {
                 key={index}
                 className="flex items-center justify-between p-2 bg-[#071A13] rounded-lg border border-[#19352D]"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
                   <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs ${
+                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 ${
                       index === 0
                         ? "bg-gradient-to-br from-[#F5A524] to-[#F5A524]/60 text-[#000F08]"
                         : index === 1
@@ -157,12 +191,12 @@ export default function MonthlyMetricsCard({}: MonthlyMetricsCardProps) {
                   >
                     {index + 1}
                   </div>
-                  <div>
-                    <p className="text-sm font-semibold text-[#DADADA]">{seller.name}</p>
-                    <p className="text-xs text-[#A8B0AD]">{seller.count} vendas</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm font-semibold text-[#DADADA] truncate">{seller.name}</p>
+                    <p className="text-[10px] sm:text-xs text-[#A8B0AD]">{seller.count} vendas</p>
                   </div>
                 </div>
-                <p className="text-lg font-bold text-[#2ECC71]">
+                <p className="text-sm sm:text-lg font-bold text-[#2ECC71] flex-shrink-0">
                   {formatCurrency(seller.total)}
                 </p>
               </div>

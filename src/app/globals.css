@@ -4,6 +4,17 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 :root {
   /* Brand */
   --color-brand-primary: #fb3640;
@@ -51,4 +62,15 @@ body {
   font-family: Inter, sans-serif;
   background-color: var(--color-bg-primary);
   color: var(--color-text-primary);
+}
+
+/* Ocultar sidebar e topbar em modo fullscreen do dashboard */
+body.dashboard-fullscreen aside,
+body.dashboard-fullscreen header {
+  display: none !important;
+}
+
+body.dashboard-fullscreen main {
+  margin-left: 0 !important;
+  padding: 0 !important;
 }

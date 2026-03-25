@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, Calendar, User, Package, Clock, DollarSign } from "lucide-react";
+import { MapPin, Calendar, User, Package, Clock, DollarSign, CheckCircle } from "lucide-react";
 import type { Sale } from "@/types";
 
 type OperationCardProps = {
@@ -11,6 +11,15 @@ type OperationCardProps = {
 };
 
 export default function OperationCard({ operation, onStatusChange, canManage, onClick }: OperationCardProps) {
+  const handleCompleteOperation = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!onStatusChange) return;
+    
+    if (confirm('Deseja concluir esta operação?')) {
+      await onStatusChange(operation.id, 'CONCLUIDO');
+    }
+  };
+
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", {
       style: "currency",
@@ -110,28 +119,50 @@ export default function OperationCard({ operation, onStatusChange, canManage, on
         </div>
       </div>
 
+      {/* Observations */}
+      {operation.observations && (
+        <div className="mb-3 pb-3 border-b border-[#19352D]">
+          <p className="text-xs font-medium text-[#A8B0AD] mb-1">Observações:</p>
+          <p className="text-xs text-[#DADADA] leading-relaxed">{operation.observations}</p>
+        </div>
+      )}
+
       {/* Footer */}
-      <div className="flex items-center justify-between pt-3 border-t border-[#19352D]">
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-1">
-            <Calendar className="w-3 h-3 text-[#F5A524]" />
-            <span className="text-xs font-semibold text-[#F5A524]">
-              Previsão: {formatDate(operation.move_date || operation.created_at)}
-            </span>
+      <div className="pt-3 border-t border-[#19352D] space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-1">
+              <Calendar className="w-3 h-3 text-[#F5A524]" />
+              <span className="text-xs font-semibold text-[#F5A524]">
+                Previsão: {formatDate(operation.move_date || operation.created_at)}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              <Clock className="w-3 h-3 text-[#A8B0AD]" />
+              <span className="text-xs text-[#A8B0AD]">
+                Criada: {formatDate(operation.created_at)}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-1">
-            <Clock className="w-3 h-3 text-[#A8B0AD]" />
-            <span className="text-xs text-[#A8B0AD]">
-              Criada: {formatTime(operation.created_at)}
-            </span>
+          <div className="flex flex-col items-end gap-0.5">
+            <div className="flex items-center gap-1">
+              <DollarSign className="w-4 h-4 text-[#2ECC71]" />
+              <span className="text-sm font-bold text-[#2ECC71]">
+                {formatCurrency(operation.sale_value + (operation.insurance_value || 0))}
+              </span>
+            </div>
+            <span className="text-[9px] text-[#A8B0AD]">Valor total (com seguro)</span>
           </div>
         </div>
-        <div className="flex items-center gap-1">
-          <DollarSign className="w-4 h-4 text-[#2ECC71]" />
-          <span className="text-sm font-bold text-[#2ECC71]">
-            {formatCurrency(operation.sale_value)}
-          </span>
-        </div>
+        
+        {canManage && operation.status === "EM_OPERACAO" && (
+          <button
+            onClick={handleCompleteOperation}
+            className="w-full px-4 py-2 bg-[#2ECC71] hover:bg-[#2ECC71]/90 rounded-lg transition-colors flex items-center justify-center gap-2"
+          >
+            <span className="text-sm font-semibold text-white">Concluir Venda</span>
+          </button>
+        )}
       </div>
     </div>
   );
