@@ -192,6 +192,9 @@ export type SaleOperation = {
   deleted_at?: string | null;
   team?: Team;
   vehicle?: Vehicle;
+  sale?: Partial<Sale> & {
+    seller?: Partial<Profile>;
+  };
 };
 
 export type ConversionMetrics = {

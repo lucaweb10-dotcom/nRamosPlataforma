@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Settings, Truck, Layers, Calendar, Users, DollarSign, Target, Building2, FileText } from "lucide-react";
+import { Home, Settings, Truck, Layers, Calendar, Users, DollarSign, Target, Building2, FileText, Trophy } from "lucide-react";
 
 type NavItem = {
   label: string;
@@ -16,11 +16,11 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", Icon: Home },
   { label: "Vendas", href: "/sales", Icon: Truck, matchPrefix: "/sales" },
   { label: "Operações", href: "/operations", Icon: Calendar, matchPrefix: "/operations" },
+  { label: "Ranking", href: "/gamification", Icon: Trophy, matchPrefix: "/gamification" },
   { label: "Colaboradores", href: "/users", Icon: Users, matchPrefix: "/users" },
   { label: "Comissões", href: "/commissions", Icon: DollarSign, matchPrefix: "/commissions" },
   { label: "Metas", href: "/goals", Icon: Target, matchPrefix: "/goals" },
   { label: "Relatórios", href: "/reports", Icon: FileText, matchPrefix: "/reports" },
-  { label: "Sistema UI", href: "/design-system", Icon: Layers },
   { label: "Configurações", href: "/settings", Icon: Settings },
 ];
 

@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, TrendingUp, DollarSign, Users, Calendar, Package, BarChart3, PieChart, Target, Clock } from "lucide-react";
+import { FileText, XCircle, DollarSign, Users, Calendar, Package, BarChart3, PieChart, Target, Clock, ArrowLeft } from "lucide-react";
+import SalesSummaryReport from "@/components/features/reports/SalesSummaryReport";
+import CancellationsReport from "@/components/features/reports/CancellationsReport";
+import SalesBySellerReport from "@/components/features/reports/SalesBySellerReport";
+import CommissionsReport from "@/components/features/reports/CommissionsReport";
+import SalesByPeriodReport from "@/components/features/reports/SalesByPeriodReport";
+import OperationsReport from "@/components/features/reports/OperationsReport";
+import PerformanceReport from "@/components/features/reports/PerformanceReport";
+import FinancialReport from "@/components/features/reports/FinancialReport";
 
 type ReportType = 
   | "sales-summary" 
@@ -9,7 +17,7 @@ type ReportType =
   | "sales-by-period" 
   | "commissions" 
   | "operations" 
-  | "conversion" 
+  | "cancellations" 
   | "performance" 
   | "financial";
 
@@ -53,11 +61,11 @@ export default function ReportsPage() {
       color: "#F5A524",
     },
     {
-      id: "conversion" as ReportType,
-      title: "Taxa de Conversão",
-      description: "Análise de conversão de orçamentos em vendas",
-      icon: TrendingUp,
-      color: "#3FA7FF",
+      id: "cancellations" as ReportType,
+      title: "Cancelamentos",
+      description: "Análise de vendas canceladas e motivos",
+      icon: XCircle,
+      color: "#FB3640",
     },
     {
       id: "performance" as ReportType,
@@ -123,29 +131,25 @@ export default function ReportsPage() {
         })}
       </div>
 
-      {/* COMING SOON MESSAGE */}
+      {/* REPORT CONTENT */}
       {selectedReport && (
-        <div className="bg-gradient-to-br from-[#0E1F18] to-[#071A13] rounded-xl border-2 border-[#19352D] p-8">
-          <div className="flex flex-col items-center gap-4 text-center">
-            <div className="p-4 bg-[#3FA7FF]/10 rounded-full">
-              <Clock className="w-8 h-8 text-[#3FA7FF]" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-[#DADADA] mb-2">
-                Relatório em Desenvolvimento
-              </h3>
-              <p className="text-sm text-[#A8B0AD] max-w-md">
-                Este relatório está sendo desenvolvido e estará disponível em breve. 
-                Você poderá visualizar dados detalhados e exportar em diversos formatos.
-              </p>
-            </div>
-            <button
-              onClick={() => setSelectedReport(null)}
-              className="mt-4 px-6 py-2 bg-[#FB3640] hover:bg-[#FB3640]/90 rounded-lg text-white text-sm font-semibold transition-all"
-            >
-              Voltar
-            </button>
-          </div>
+        <div className="space-y-4">
+          <button
+            onClick={() => setSelectedReport(null)}
+            className="flex items-center gap-2 px-4 py-2 bg-[#0E1F18] hover:bg-[#19352D] rounded-lg text-[#A8B0AD] hover:text-[#DADADA] text-sm font-semibold transition-all"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Voltar aos Relatórios
+          </button>
+
+          {selectedReport === "sales-summary" && <SalesSummaryReport />}
+          {selectedReport === "cancellations" && <CancellationsReport />}
+          {selectedReport === "sales-by-seller" && <SalesBySellerReport />}
+          {selectedReport === "commissions" && <CommissionsReport />}
+          {selectedReport === "sales-by-period" && <SalesByPeriodReport />}
+          {selectedReport === "operations" && <OperationsReport />}
+          {selectedReport === "performance" && <PerformanceReport />}
+          {selectedReport === "financial" && <FinancialReport />}
         </div>
       )}
     </div>

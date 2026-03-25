@@ -4,7 +4,11 @@ import { useState, useEffect } from "react";
 import { TrendingUp, DollarSign, Package, Calendar, Loader2, Trophy, ArrowUpRight, ArrowDownRight, Maximize2, Minimize2 } from "lucide-react";
 import { getSalesAction } from "@/actions/sales";
 import { getAllGoalsAction } from "@/actions/goals";
+import { getGamificationLeaderboardAction } from "@/actions/gamification";
+import { getUserProfileAction } from "@/actions/getUserProfile";
+import GamificationWidget from "@/components/features/gamification/GamificationWidget";
 import type { Sale } from "@/types";
+import type { GamificationEntry } from "@/actions/gamification";
 
 export default function DashboardPage() {
   const [sales, setSales] = useState<Sale[]>([]);
@@ -18,6 +22,9 @@ export default function DashboardPage() {
     current_value: number;
     type: "INDIVIDUAL" | "COMPANY";
   } | null>(null);
+  const [gamificationEntries, setGamificationEntries] = useState<GamificationEntry[]>([]);
+  const [userId, setUserId] = useState<string | undefined>();
+  const [companyId, setCompanyId] = useState<string | undefined>();
 
   useEffect(() => {
     loadData();
@@ -96,6 +103,19 @@ export default function DashboardPage() {
         });
       }
     }
+
+    // Buscar dados de gamificação
+    const gamificationResult = await getGamificationLeaderboardAction();
+    if (!gamificationResult.error && gamificationResult.data) {
+      setGamificationEntries(gamificationResult.data.entries.slice(0, 3));
+    }
+
+    // Buscar perfil do usuário
+    const profileResult = await getUserProfileAction();
+    if (!profileResult.error && profileResult.data) {
+      setUserId(profileResult.data.id);
+      setCompanyId(profileResult.data.company_id);
+    }
     
     if (!silent) {
       setIsLoading(false);
@@ -145,29 +165,6 @@ export default function DashboardPage() {
   const concluidos = monthlySales.filter(s => s.status === "CONCLUIDO").length;
 
   const conversionRate = orcamentos > 0 ? ((aprovados + emOperacao + concluidos) / orcamentos * 100).toFixed(1) : "0.0";
-
-  // Ranking de vendedores (apenas do mês vigente)
-  const sellerStats = monthlySales
-    .filter(s => s.seller_id)
-    .reduce((acc, sale) => {
-      const sellerId = sale.seller_id;
-      if (!acc[sellerId]) {
-        const profile = Array.isArray(sale.profiles) ? sale.profiles[0] : sale.profiles;
-        acc[sellerId] = {
-          seller_id: sellerId,
-          seller_name: profile?.full_name || "Vendedor",
-          total_sales: 0,
-          total_value: 0,
-        };
-      }
-      acc[sellerId].total_sales += 1;
-      acc[sellerId].total_value += (sale.sale_value || 0);
-      return acc;
-    }, {} as Record<string, { seller_id: string; seller_name: string; total_sales: number; total_value: number }>);
-
-  const topSellers = Object.values(sellerStats)
-    .sort((a, b) => b.total_value - a.total_value)
-    .slice(0, 5);
 
   if (isLoading) {
     return (
@@ -326,57 +323,13 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* RANKING DE VENDEDORES */}
+      {/* RANKING DE GAMIFICAÇÃO EM TEMPO REAL */}
       <div className="animate-[fadeSlideIn_0.5s_ease-in-out_0.2s_both]">
-        <div className={`flex items-center justify-between ${isFullscreen ? 'mb-2' : 'mb-4'}`}>
-          <h3 className={`font-semibold text-[#DADADA] flex items-center gap-2 ${isFullscreen ? 'text-sm' : 'text-lg'}`}>
-            <Trophy className={`text-[#F5A524] ${isFullscreen ? 'w-4 h-4' : 'w-5 h-5'}`} />
-            Top Vendedores
-          </h3>
-          {!isFullscreen && (
-            <button className="text-sm text-[#A8B0AD] hover:text-[#DADADA] transition">
-              Ver todos
-            </button>
-          )}
-        </div>
-
-        <div className={isFullscreen ? 'space-y-1' : 'space-y-2'}>
-          {topSellers.length === 0 ? (
-            <div className={`rounded-xl bg-[#0E1F18]/40 backdrop-blur-xl border border-[#19352D] text-center ${isFullscreen ? 'p-4' : 'p-8'}`}>
-              <p className={`text-[#A8B0AD] ${isFullscreen ? 'text-xs' : 'text-sm'}`}>Nenhum vendedor com vendas</p>
-            </div>
-          ) : (
-            topSellers.slice(0, 3).map((seller, index) => (
-              <div
-                key={seller.seller_id}
-                className={`rounded-xl bg-[#0E1F18]/40 backdrop-blur-xl border border-[#19352D] hover:bg-[#0E1F18]/60 transition-all shadow-[0_8px_32px_-8px_rgba(0,0,0,0.4)] flex items-center justify-between ${isFullscreen ? 'p-2' : 'p-4'}`}
-              >
-                <div className={`flex items-center ${isFullscreen ? 'gap-2' : 'gap-3'}`}>
-                  <div className={`flex items-center justify-center rounded-lg font-bold ${
-                    isFullscreen ? 'w-7 h-7 text-xs' : 'w-10 h-10 text-sm'
-                  } ${
-                    index === 0 ? 'bg-[#F5A524]/20 text-[#F5A524]' :
-                    index === 1 ? 'bg-[#A8B0AD]/20 text-[#A8B0AD]' :
-                    'bg-[#FB3640]/20 text-[#FB3640]'
-                  }`}>
-                    {index + 1}
-                  </div>
-                  <div>
-                    <p className={`font-semibold text-[#DADADA] ${isFullscreen ? 'text-xs' : 'text-sm'}`}>
-                      {seller.seller_name}
-                    </p>
-                    <p className={`text-[#A8B0AD] ${isFullscreen ? 'text-[9px]' : 'text-xs'}`}>
-                      {seller.total_sales} vendas
-                    </p>
-                  </div>
-                </div>
-                <p className={`font-bold text-[#2ECC71] ${isFullscreen ? 'text-sm' : 'text-base'}`}>
-                  {formatCurrency(seller.total_value)}
-                </p>
-              </div>
-            ))
-          )}
-        </div>
+        <GamificationWidget 
+          initialEntries={gamificationEntries}
+          userId={userId}
+          companyId={companyId}
+        />
       </div>
 
       {/* PIPELINE DE VENDAS */}
