@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Settings, Truck, Layers, Calendar, Users, DollarSign, Target, Building2, FileText, Trophy } from "lucide-react";
+import { Home, Truck, Calendar, Users, DollarSign, Target, FileText, Trophy } from "lucide-react";
 
 type NavItem = {
   label: string;
@@ -21,7 +21,6 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Comissões", href: "/commissions", Icon: DollarSign, matchPrefix: "/commissions" },
   { label: "Metas", href: "/goals", Icon: Target, matchPrefix: "/goals" },
   { label: "Relatórios", href: "/reports", Icon: FileText, matchPrefix: "/reports" },
-  { label: "Configurações", href: "/settings", Icon: Settings },
 ];
 
 function isActivePath(pathname: string, item: NavItem) {

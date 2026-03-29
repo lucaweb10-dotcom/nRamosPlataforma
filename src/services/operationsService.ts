@@ -137,14 +137,8 @@ export class OperationsService {
         team:teams(*),
         vehicle:vehicles(*),
         sale:sales(
-          id,
-          title,
-          sale_value,
-          status,
-          move_type,
-          origin_city,
-          destination_city,
-          seller:profiles!sales_seller_id_fkey(id, full_name)
+          *,
+          profiles:profiles!sales_seller_id_fkey(id, full_name, email)
         )
       `)
       .eq("company_id", companyId)

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Target, Download, Loader2, TrendingUp, TrendingDown } from "lucide-react";
 import { getAllGoalsAction } from "@/actions/goals";
+import PeriodFilter, { PeriodType, getDateRange } from "./PeriodFilter";
 
 type Goal = {
   id: string;
@@ -21,20 +22,45 @@ type Goal = {
 };
 
 export default function PerformanceReport() {
-  const [goals, setGoals] = useState<Goal[]>([]);
+  const [allGoals, setAllGoals] = useState<Goal[]>([]);
+  const [filteredGoals, setFilteredGoals] = useState<Goal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [period, setPeriod] = useState<PeriodType>("month");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   useEffect(() => {
     loadData();
   }, []);
 
+  useEffect(() => {
+    filterGoalsByPeriod();
+  }, [period, startDate, endDate, allGoals]);
+
   const loadData = async () => {
     setIsLoading(true);
     const { data, error } = await getAllGoalsAction();
     if (!error && data) {
-      setGoals(data);
+      setAllGoals(data);
     }
     setIsLoading(false);
+  };
+
+  const filterGoalsByPeriod = () => {
+    const { startDate: rangeStart, endDate: rangeEnd } = getDateRange(period, startDate, endDate);
+    
+    const filtered = allGoals.filter(goal => {
+      const goalStartDate = new Date(goal.start_date);
+      const goalEndDate = new Date(goal.end_date);
+      return (goalStartDate <= rangeEnd && goalEndDate >= rangeStart);
+    });
+    
+    setFilteredGoals(filtered);
+  };
+
+  const handleDateChange = (start: string, end: string) => {
+    setStartDate(start);
+    setEndDate(end);
   };
 
   const formatCurrency = (value: number) => {
@@ -48,13 +74,13 @@ export default function PerformanceReport() {
     return new Date(date).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   };
 
-  const totalGoals = goals.length;
-  const achievedGoals = goals.filter(g => (g.current_value / g.target_value) >= 1).length;
-  const inProgressGoals = goals.filter(g => {
+  const totalGoals = filteredGoals.length;
+  const achievedGoals = filteredGoals.filter(g => (g.current_value / g.target_value) >= 1).length;
+  const inProgressGoals = filteredGoals.filter(g => {
     const progress = g.current_value / g.target_value;
     return progress >= 0.5 && progress < 1;
   }).length;
-  const behindGoals = goals.filter(g => (g.current_value / g.target_value) < 0.5).length;
+  const behindGoals = filteredGoals.filter(g => (g.current_value / g.target_value) < 0.5).length;
 
   if (isLoading) {
     return (
@@ -77,6 +103,15 @@ export default function PerformanceReport() {
           Exportar PDF
         </button>
       </div>
+
+      {/* PERIOD FILTER */}
+      <PeriodFilter
+        selectedPeriod={period}
+        onPeriodChange={setPeriod}
+        startDate={startDate}
+        endDate={endDate}
+        onDateChange={handleDateChange}
+      />
 
       {/* METRICS CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -127,14 +162,14 @@ export default function PerformanceReport() {
           <h3 className="text-base font-bold text-[#DADADA]">Detalhamento de Metas</h3>
         </div>
         
-        {goals.length === 0 ? (
+        {filteredGoals.length === 0 ? (
           <div className="p-12 text-center">
             <Target className="w-12 h-12 text-[#A8B0AD] opacity-30 mx-auto mb-4" />
             <p className="text-[#A8B0AD]">Nenhuma meta cadastrada</p>
           </div>
         ) : (
           <div className="space-y-4 p-6">
-            {goals.map((goal) => {
+            {filteredGoals.map((goal) => {
               const progress = (goal.current_value / goal.target_value) * 100;
               const isAchieved = progress >= 100;
               const isInProgress = progress >= 50 && progress < 100;
